@@ -20,12 +20,7 @@ import { importBackup } from "../transfer/backup.js";
 import { Icon } from "./Icons.js";
 import DocumentDialog, { type LibraryDialog } from "./DocumentDialog.js";
 import DocumentCard from "./DocumentCard.js";
-/** Compara sin distinguir mayúsculas ni tildes. */
-const normalize = (value: string) =>
-  value
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLocaleLowerCase("es");
+import { normalizeSearch as normalize } from "./menu.js";
 export default function Dashboard({
   trash,
   onOpen,

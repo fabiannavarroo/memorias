@@ -7,3 +7,9 @@ export function closeMenuOnEscape(e: KeyboardEvent<HTMLDetailsElement>) {
   e.currentTarget.removeAttribute("open");
   e.currentTarget.querySelector("summary")?.focus();
 }
+/** Normaliza para buscar sin distinguir mayúsculas ni tildes. */
+export const normalizeSearch = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLocaleLowerCase("es");

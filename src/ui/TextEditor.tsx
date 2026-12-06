@@ -44,7 +44,32 @@ import { BlockIdentity, PageBreak } from "../editor/extensions.js";
 import { cleanPastedHtml } from "../editor/paste.js";
 import { Icon } from "./Icons.js";
 import { Modal } from "./Modal.js";
-import { closeMenuOnEscape } from "./menu.js";
+import { closeMenuOnEscape, normalizeSearch } from "./menu.js";
+import { SlashMenu, closeSlashMenu, type SlashState } from "../editor/slash.js";
+import { InlineMathInput } from "../editor/inline-math.js";
+/** Opciones del menú Insertar, compartidas con el menú «/». */
+const INSERT_ITEMS = [
+  { id: "formula", label: "Fórmula", keywords: "ecuacion latex matematicas" },
+  { id: "table", label: "Tabla", keywords: "datos filas columnas" },
+  { id: "image", label: "Imagen", keywords: "figura foto" },
+  { id: "chart", label: "Gráfica", keywords: "grafico diagrama datos" },
+  {
+    id: "citation",
+    label: "Cita bibliográfica",
+    keywords: "referencia fuente bibliografia",
+  },
+  {
+    id: "crossReference",
+    label: "Referencia cruzada",
+    keywords: "enlace figura tabla apartado",
+  },
+] as const;
+type InsertItem = (typeof INSERT_ITEMS)[number];
+/** Coloca el menú «/» bajo la barra sin salirse de la ventana. */
+const slashPosition = (coords: { left: number; bottom: number }) => ({
+  left: Math.max(8, Math.min(coords.left, window.innerWidth - 228)),
+  top: coords.bottom + 4,
+});
 export interface OutlineItem {
   id: string;
   title: string;
@@ -117,6 +142,12 @@ export default function TextEditor({
     from?: number;
     to?: number;
   } | null>(null);
+  const [slash, setSlash] = useState<
+    (SlashState & { left: number; top: number }) | null
+  >(null);
+  const [slashIndex, setSlashIndex] = useState(0);
+  const slashKeys = useRef<(event: KeyboardEvent) => boolean>(() => false);
+  const slashQuery = useRef<string | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const [url, setUrl] = useState("");
   const [linkError, setLinkError] = useState("");
@@ -301,6 +332,21 @@ export default function TextEditor({
           setReference({ type: "crossReference", pos, node }),
       }),
       SectionNumbers,
+      SlashMenu.configure({
+        onState: (value, view) => {
+          const coords = value && view ? view.coordsAtPos(value.from) : null;
+          if (!value || !coords) {
+            slashQuery.current = null;
+            setSlash(null);
+            return;
+          }
+          if (slashQuery.current !== value.query) setSlashIndex(0);
+          slashQuery.current = value.query;
+          setSlash({ ...value, ...slashPosition(coords) });
+        },
+        onKeyDown: (event) => slashKeys.current(event),
+      }),
+      InlineMathInput,
       AcademicBlock.configure({
         onEdit: (pos, data, id) =>
           setAcademic({ kind: data.kind, data, pos, id }),
@@ -458,7 +504,75 @@ export default function TextEditor({
       redo: e?.can().redo() ?? false,
     }),
   });
+  useEffect(() => {
+    if (!editor || !slash) return;
+    const reposition = () => {
+      const coords = editor.view.coordsAtPos(slash.from);
+      setSlash((previous) =>
+        previous ? { ...previous, ...slashPosition(coords) } : previous,
+      );
+    };
+    window.addEventListener("scroll", reposition, true);
+    window.addEventListener("resize", reposition);
+    return () => {
+      window.removeEventListener("scroll", reposition, true);
+      window.removeEventListener("resize", reposition);
+    };
+  }, [editor, slash?.from]);
+  const slashItems = slash
+    ? INSERT_ITEMS.filter((item) =>
+        normalizeSearch(`${item.label} ${item.keywords}`).includes(
+          normalizeSearch(slash.query.trim()),
+        ),
+      )
+    : [];
+  const slashActive = slash ? slashItems[slashIndex] : undefined;
+  useEffect(() => {
+    const dom = editor?.view.dom;
+    if (!dom) return;
+    if (slash) {
+      dom.setAttribute("aria-expanded", "true");
+      dom.setAttribute("aria-controls", "slash-menu");
+      if (slashActive)
+        dom.setAttribute("aria-activedescendant", `slash-${slashActive.id}`);
+      else dom.removeAttribute("aria-activedescendant");
+    } else {
+      dom.removeAttribute("aria-expanded");
+      dom.removeAttribute("aria-controls");
+      dom.removeAttribute("aria-activedescendant");
+    }
+  }, [editor, slash, slashActive]);
   if (!editor || !state) return <p role="status">Preparando la hoja…</p>;
+  function runInsert(item: InsertItem, from: number, to: number) {
+    if (!editor) return;
+    if (item.id === "citation" || item.id === "crossReference") {
+      ensureBlockIds(editor);
+      setReference({ type: item.id, from, to });
+    } else setAcademic({ kind: item.id, from, to });
+  }
+  function chooseSlash(item: InsertItem) {
+    if (!editor || !slash) return;
+    const { from, to } = slash;
+    editor.chain().focus().deleteRange({ from, to }).run();
+    runInsert(item, from, from);
+  }
+  slashKeys.current = (event) => {
+    const count = slashItems.length;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (!count) return true;
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setSlashIndex((slashIndex + step + count) % count);
+      return true;
+    }
+    if (event.key === "Enter" || event.key === "Tab") {
+      if (slashActive && !event.shiftKey) {
+        chooseSlash(slashActive);
+        return true;
+      }
+      if (event.key === "Enter") closeSlashMenu(editor.view);
+    }
+    return false;
+  };
   function link() {
     setUrl(String(editor!.getAttributes("link").href ?? ""));
     setLinkError("");
@@ -679,41 +793,19 @@ export default function TextEditor({
           <details className="more-tools" onKeyDown={closeMenuOnEscape}>
             <summary>Insertar</summary>
             <div className="menu-panel">
-              {(["formula", "table", "image", "chart"] as const).map(
-                (kind, i) => (
-                  <button
-                    key={kind}
-                    onClick={(e) => {
-                      setAcademic({
-                        kind,
-                        from: editor.state.selection.from,
-                        to: editor.state.selection.to,
-                      });
-                      e.currentTarget
-                        .closest("details")
-                        ?.removeAttribute("open");
-                    }}
-                  >
-                    {["Fórmula", "Tabla", "Imagen", "Gráfica"][i]}
-                  </button>
-                ),
-              )}
-              {(["citation", "crossReference"] as const).map((type) => (
+              {INSERT_ITEMS.map((item) => (
                 <button
-                  key={type}
+                  key={item.id}
                   onClick={(e) => {
-                    ensureBlockIds(editor);
-                    setReference({
-                      type,
-                      from: editor.state.selection.from,
-                      to: editor.state.selection.to,
-                    });
+                    runInsert(
+                      item,
+                      editor.state.selection.from,
+                      editor.state.selection.to,
+                    );
                     e.currentTarget.closest("details")?.removeAttribute("open");
                   }}
                 >
-                  {type === "citation"
-                    ? "Cita bibliográfica"
-                    : "Referencia cruzada"}
+                  {item.label}
                 </button>
               ))}
             </div>
@@ -776,6 +868,36 @@ export default function TextEditor({
           </details>
         </div>
       </div>
+      {slash ? (
+        <div
+          id="slash-menu"
+          className="slash-menu"
+          role="listbox"
+          aria-label="Insertar elemento"
+          style={{ left: slash.left, top: slash.top }}
+        >
+          {slashItems.length ? (
+            slashItems.map((item, i) => (
+              <div
+                key={item.id}
+                id={`slash-${item.id}`}
+                role="option"
+                aria-selected={i === slashIndex}
+                className={i === slashIndex ? "active" : undefined}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  chooseSlash(item);
+                }}
+                onMouseEnter={() => setSlashIndex(i)}
+              >
+                {item.label}
+              </div>
+            ))
+          ) : (
+            <p className="slash-empty">Sin resultados</p>
+          )}
+        </div>
+      ) : null}
       <div className="writing-scroll">
         <div className="page-label">
           CONTENIDO <span>· Vista de escritura continua</span>
