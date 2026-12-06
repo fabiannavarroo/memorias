@@ -8,8 +8,8 @@ La distribución contiene cliente y servidor compilados. No incluye Node, `node_
 
 ## Instalar el paquete local
 
-1. Extrae **toda** la carpeta `memorias-local-0.7.1` del archivo `.tar.gz`. Puedes usar un descompresor o `tar -xzf memorias-local-0.7.1.tar.gz` desde una terminal. El archivo `.sha256` permite comprobar que la copia coincide con el paquete entregado; no es una firma digital.
-2. Abre Terminal en macOS/Linux o PowerShell en Windows y entra en la carpeta extraída. Por ejemplo: `cd "ruta/a/memorias-local-0.7.1"`.
+1. Extrae **toda** la carpeta `memorias-local-0.7.2` del archivo `.tar.gz`. Puedes usar un descompresor o `tar -xzf memorias-local-0.7.2.tar.gz` desde una terminal. El archivo `.sha256` permite comprobar que la copia coincide con el paquete entregado; no es una firma digital.
+2. Abre Terminal en macOS/Linux o PowerShell en Windows y entra en la carpeta extraída. Por ejemplo: `cd "ruta/a/memorias-local-0.7.2"`.
 3. Ejecuta los comandos siguientes, uno por uno, y comprueba que no terminan con error:
 
 ```sh

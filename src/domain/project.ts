@@ -58,6 +58,7 @@ export interface RichNode {
       target?: string | null;
       rel?: string | null;
       class?: string | null;
+      title?: string | null;
     };
   }[];
 }
@@ -337,13 +338,16 @@ export function validateContent(input: unknown): RichNode {
         seen.add(String(m.type));
         if (m.type === "link") {
           const a = object(m.attrs);
-          keys(a, ["href", "target", "rel", "class"]);
+          keys(a, ["href", "target", "rel", "class", "title"]);
           const href = text(a.href, 2048);
           if (!safeLink(href)) return fail();
           return {
             type: "link" as const,
             attrs: {
               href,
+              ...(a.title !== undefined
+                ? { title: a.title === null ? null : text(a.title, 2048) }
+                : {}),
               target: "_blank",
               rel: "noopener noreferrer",
               class: null,

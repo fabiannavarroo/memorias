@@ -1,6 +1,6 @@
 {
   "name": "memorias-local",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": true,
   "type": "module",
   "description": "Editor académico local con bibliografía, referencias e índice paginado",

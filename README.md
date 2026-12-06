@@ -21,7 +21,7 @@ Usa siempre la misma dirección, navegador y perfil. Los documentos pertenecen a
 
 ## Instalar y arrancar
 
-Descarga o copia el paquete local `release/memorias-local-0.7.1.tar.gz`, extrae **toda la carpeta** y abre una terminal dentro. Requiere Node.js 24 o superior y npm:
+Descarga o copia el paquete local `release/memorias-local-0.7.2.tar.gz`, extrae **toda la carpeta** y abre una terminal dentro. Requiere Node.js 24 o superior y npm:
 
 ```sh
 npm ci --omit=dev
@@ -191,7 +191,7 @@ npm run test:e2e:production
 
 La última orden prueba la versión compilada en **127.0.0.1:4174**, con perfiles de navegador de prueba independientes. No modifica tus documentos del puerto 4173. Para probar el entorno de desarrollo, utiliza `npm run test:e2e`. Para trabajar sobre el código: `npm run dev` (mismo puerto habitual 4173; detén antes `npm start`). Para formatearlo: `npm run format`.
 
-Se verificaron 40 pruebas unitarias y 48 recorridos de navegador: creación, formato, guardado, recuperación tras cerrar, papelera, copias, cuotas, conflictos entre pestañas, pegado seguro, teclado, pantalla estrecha y exportación real sin conexiones externas. Incluyen las herramientas académicas, edición posterior, recuperación, importación de datos y PDF. Incluyen fichas, citas, referencias cruzadas, numeración e índice con enlaces y páginas reales. Los detalles están en [el informe de fase 6](docs/fase-6-resultados.md).
+Se verificaron 41 pruebas unitarias y 48 recorridos de navegador: creación, formato, guardado, recuperación tras cerrar, papelera, copias, cuotas, conflictos entre pestañas, pegado seguro, teclado, pantalla estrecha y exportación real sin conexiones externas. Incluyen las herramientas académicas, edición posterior, recuperación, importación de datos y PDF. Incluyen fichas, citas, referencias cruzadas, numeración e índice con enlaces y páginas reales. Los detalles están en [el informe de fase 6](docs/fase-6-resultados.md).
 
 Los tres PDF obtenidos mediante la interfaz están en `output/pdf/fase-2-academica-clasica.pdf`, `output/pdf/fase-2-tecnica-minimalista.pdf` y `output/pdf/fase-2-academica-moderna.pdf`. Utilizan datos y logo demostrativos, no información del documento original. Se validaron las nueve combinaciones de plantilla/portada con 294 comprobaciones. Las capturas y el mosaico de revisión están en la misma carpeta.
 

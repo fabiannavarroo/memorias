@@ -120,3 +120,5 @@ La revisión de fase 7 también identifica **12 entradas MPL-2.0** de Lightning 
 ## Publicación autorizada · 6 de diciembre de 2026
 
 El usuario autorizó publicar el código en `fabiannavarroo/memorias`, desplegar la edición web en GitHub Pages y distribuir el paquete local mediante GitHub Releases. La versión 0.7.1 añade esa diferenciación de modos y los avisos correspondientes, sin actualizar dependencias. Se conservan los textos de terceros tanto en el paquete local como en la compilación web bajo `avisos/`. El código propio no recibe una licencia abierta por esta publicación. Los apartados históricos que describen el estado privado se refieren al cierre de sus fases.
+
+La corrección 0.7.2 del guardado de enlaces no añade dependencias ni modifica sus versiones o licencias. Su regresión y publicación se documentan en `publicacion.md`.

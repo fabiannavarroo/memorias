@@ -1,3 +1,4 @@
+import { renderRichText } from "../src/pdf/rich-text.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { exportBackup, importBackup } from "../src/transfer/backup.js";
@@ -143,4 +144,47 @@ test("Una copia en el límite actual se recupera y un exceso se rechaza antes de
   if (d.kind === "table") d.caption += "x";
   assert.throws(() => validateProject(p), /8 MB/);
   assert.throws(() => importBackup(" ".repeat(8 * 1024 * 1024 + 1)), /8 MB/);
+});
+
+test("Los enlaces con título nulo de Tiptap se guardan y recuperan sin rechazar el documento", () => {
+  const p = createProject("Enlaces de ensayo");
+  p.content = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        attrs: { id: "link-paragraph" },
+        content: [
+          {
+            type: "text",
+            text: "Enlace ficticio",
+            marks: [
+              {
+                type: "link",
+                attrs: { href: "https://example.org", title: null },
+              },
+            ],
+          },
+        ],
+      },
+      { type: "pageBreak", attrs: { id: "break-after-link" } },
+      { type: "paragraph", attrs: { id: "after-break" } },
+    ],
+  };
+  const valid = validateProject(p);
+  assert.deepEqual(importBackup(exportBackup(valid)).content, valid.content);
+  assert.equal(
+    valid.content.content![0]!.content![0]!.marks![0]!.attrs!.title,
+    null,
+  );
+  const attrs = p.content.content![0]!.content![0]!.marks![0]!.attrs!;
+  attrs.title = '" onmouseover="alert(1)';
+  const titled = validateProject(p);
+  assert.deepEqual(importBackup(exportBackup(titled)).content, titled.content);
+  assert.match(
+    renderRichText(titled.content),
+    /title="&quot; onmouseover=&quot;alert\(1\)"/,
+  );
+  attrs.title = "x".repeat(2049);
+  assert.throws(() => validateProject(p));
 });

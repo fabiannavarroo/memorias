@@ -341,13 +341,21 @@ test("Formato de listas, enlaces, deshacer y saltos de página", async ({
   await expect(content.locator("a")).toHaveCount(0);
   await page.getByRole("button", { name: "Rehacer", exact: true }).click();
   await expect(content.locator("a")).toHaveCount(1);
-  await content.press("ControlOrMeta+End");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await saved(page);
+  await content.press("ControlOrMeta+a");
+  await content.press("ArrowRight");
   await page.getByLabel("Más herramientas", { exact: true }).click();
   await page.getByRole("button", { name: "Insertar salto de página" }).click();
   await expect(content.locator("[data-page-break]")).toHaveCount(1);
+  await expect(page.getByRole("alert")).toHaveCount(0);
   await saved(page);
   await page.reload();
   await expect(content.locator("[data-page-break]")).toHaveCount(1);
+  await expect(content.locator("a")).toHaveAttribute(
+    "href",
+    "https://example.org",
+  );
 });
 
 test("El pegado descarta scripts, estilos y recursos remotos", async ({

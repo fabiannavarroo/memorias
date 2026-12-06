@@ -14,7 +14,7 @@ const escape = (value: string) =>
 function marked(value: string, node: RichNode): string {
   for (const mark of node.marks ?? []) {
     if (mark.type === "link")
-      value = `<a href="${escape(mark.attrs!.href)}" rel="noopener noreferrer">${value}</a>`;
+      value = `<a href="${escape(mark.attrs!.href)}"${mark.attrs!.title ? ` title="${escape(mark.attrs!.title)}"` : ""} rel="noopener noreferrer">${value}</a>`;
     else {
       const tag = {
         bold: "strong",
