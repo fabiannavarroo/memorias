@@ -29,7 +29,7 @@ import {
   type AcademicData,
   type AcademicKind,
 } from "../academic/data.js";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   EditorContent,
   useEditor,
@@ -46,7 +46,12 @@ import { cleanPastedHtml } from "../editor/paste.js";
 import { Icon } from "./Icons.js";
 import { Modal } from "./Modal.js";
 import { closeMenuOnEscape, normalizeSearch } from "./menu.js";
-import { SlashMenu, closeSlashMenu, type SlashState } from "../editor/slash.js";
+import {
+  SlashMenu,
+  MentionMenu,
+  closeSlashMenu,
+  type SlashState,
+} from "../editor/slash.js";
 import { InlineMathInput } from "../editor/inline-math.js";
 /** Opciones del menú Insertar, compartidas con el menú «/». */
 const INSERT_ITEMS = [
@@ -64,8 +69,21 @@ const INSERT_ITEMS = [
     label: "Referencia cruzada",
     keywords: "enlace figura tabla apartado",
   },
+  { id: "toc", label: "Índice", keywords: "indice contenidos tabla" },
+  {
+    id: "bibliography",
+    label: "Bibliografía",
+    keywords: "referencias fuentes final",
+  },
 ] as const;
 type InsertItem = (typeof INSERT_ITEMS)[number];
+type MenuKind = "slash" | "mention";
+interface MenuItem {
+  id: string;
+  label: string;
+  detail?: string;
+  run: (from: number) => void;
+}
 /** Coloca el menú «/» bajo la barra sin salirse de la ventana. */
 const slashPosition = (coords: { left: number; bottom: number }) => ({
   left: Math.max(8, Math.min(coords.left, window.innerWidth - 228)),
@@ -92,6 +110,14 @@ interface Props {
   onError: (error: string) => void;
   onSave: () => void;
   defaultAlignment: "left" | "justify";
+  /** Añade una fuente nueva a la bibliografía; puede lanzar su motivo. */
+  onCreateSource: (entry: BibliographicEntry) => void;
+  /** Activa el índice o la bibliografía del documento. */
+  onShowBlock: (block: "toc" | "bibliography") => void;
+  /** Bloques de la hoja: portada antes del contenido, índice y bibliografía. */
+  before?: ReactNode;
+  top?: ReactNode;
+  bottom?: ReactNode;
 }
 export default function TextEditor({
   content,
@@ -105,6 +131,11 @@ export default function TextEditor({
   onError,
   onSave,
   defaultAlignment,
+  onCreateSource,
+  onShowBlock,
+  before,
+  top,
+  bottom,
 }: Props) {
   const callbacks = useRef({
     onChange,
@@ -144,9 +175,10 @@ export default function TextEditor({
     pos?: number;
     from?: number;
     to?: number;
+    createTitle?: string;
   } | null>(null);
   const [slash, setSlash] = useState<
-    (SlashState & { left: number; top: number }) | null
+    (SlashState & { kind: MenuKind; left: number; top: number }) | null
   >(null);
   const [slashIndex, setSlashIndex] = useState(0);
   const slashKeys = useRef<(event: KeyboardEvent) => boolean>(() => false);
@@ -384,20 +416,27 @@ export default function TextEditor({
           setReference({ type: "crossReference", pos, node }),
       }),
       SectionNumbers,
-      SlashMenu.configure({
-        onState: (value, view) => {
-          const coords = value && view ? view.coordsAtPos(value.from) : null;
-          if (!value || !coords) {
-            slashQuery.current = null;
-            setSlash(null);
-            return;
-          }
-          if (slashQuery.current !== value.query) setSlashIndex(0);
-          slashQuery.current = value.query;
-          setSlash({ ...value, ...slashPosition(coords) });
-        },
-        onKeyDown: (event) => slashKeys.current(event),
-      }),
+      ...(["slash", "mention"] as const).map((kind) =>
+        (kind === "slash" ? SlashMenu : MentionMenu).configure({
+          onState: (value, view) => {
+            const coords = value && view ? view.coordsAtPos(value.from) : null;
+            if (!value || !coords) {
+              if (slashQuery.current?.startsWith(kind)) {
+                slashQuery.current = null;
+                setSlash((previous) =>
+                  previous?.kind === kind ? null : previous,
+                );
+              }
+              return;
+            }
+            const key = `${kind}:${value.query}`;
+            if (slashQuery.current !== key) setSlashIndex(0);
+            slashQuery.current = key;
+            setSlash({ ...value, kind, ...slashPosition(coords) });
+          },
+          onKeyDown: (event) => slashKeys.current(event),
+        }),
+      ),
       InlineMathInput,
       AcademicBlock.configure({
         onEdit: (pos, data, id) =>
@@ -592,13 +631,59 @@ export default function TextEditor({
       window.removeEventListener("resize", reposition);
     };
   }, [editor, slash?.from]);
-  const slashItems = slash
-    ? INSERT_ITEMS.filter((item) =>
-        normalizeSearch(`${item.label} ${item.keywords}`).includes(
-          normalizeSearch(slash.query.trim()),
-        ),
-      )
-    : [];
+  const needle = normalizeSearch(slash?.query.trim() ?? "");
+  const slashItems: MenuItem[] = !slash
+    ? []
+    : slash.kind === "slash"
+      ? INSERT_ITEMS.filter((item) =>
+          normalizeSearch(`${item.label} ${item.keywords}`).includes(needle),
+        ).map((item) => ({
+          id: item.id,
+          label: item.label,
+          run: (from: number) => runInsert(item, from, from),
+        }))
+      : [
+          ...referenceContext.settings.references
+            .map((r, i) => ({ r, i }))
+            .filter(({ r }) =>
+              normalizeSearch(`${r.author} ${r.title} ${r.year}`).includes(
+                needle,
+              ),
+            )
+            .slice(0, 8)
+            .map(({ r, i }) => ({
+              id: r.id,
+              label: `[${i + 1}] ${r.title}`,
+              detail: [r.author, r.year].filter(Boolean).join(" · "),
+              run: (from: number) => {
+                editor
+                  ?.chain()
+                  .focus()
+                  .insertContentAt(from, {
+                    type: "citation",
+                    attrs: {
+                      id: crypto.randomUUID(),
+                      referenceId: r.id,
+                      locator: "",
+                    },
+                  })
+                  .run();
+              },
+            })),
+          {
+            id: "new-source",
+            label: slash.query.trim()
+              ? `+ Nueva fuente «${slash.query.trim()}»`
+              : "+ Nueva fuente",
+            run: (from: number) =>
+              setReference({
+                type: "citation",
+                from,
+                to: from,
+                createTitle: slash.query.trim(),
+              }),
+          },
+        ];
   const slashActive = slash ? slashItems[slashIndex] : undefined;
   useEffect(() => {
     const dom = editor?.view.dom;
@@ -618,16 +703,20 @@ export default function TextEditor({
   if (!editor || !state) return <p role="status">Preparando la hoja…</p>;
   function runInsert(item: InsertItem, from: number, to: number) {
     if (!editor) return;
+    if (item.id === "toc" || item.id === "bibliography") {
+      onShowBlock(item.id);
+      return;
+    }
     if (item.id === "citation" || item.id === "crossReference") {
       ensureBlockIds(editor);
       setReference({ type: item.id, from, to });
     } else setAcademic({ kind: item.id, from, to });
   }
-  function chooseSlash(item: InsertItem) {
+  function chooseSlash(item: MenuItem) {
     if (!editor || !slash) return;
     const { from, to } = slash;
     editor.chain().focus().deleteRange({ from, to }).run();
-    runInsert(item, from, from);
+    item.run(from);
   }
   slashKeys.current = (event) => {
     const count = slashItems.length;
@@ -670,6 +759,10 @@ export default function TextEditor({
           type={reference.type}
           context={referenceContext}
           {...(reference.node ? { initial: reference.node } : {})}
+          {...(reference.createTitle !== undefined
+            ? { createTitle: reference.createTitle }
+            : {})}
+          onCreateSource={onCreateSource}
           onClose={() => setReference(null)}
           onSave={(values) => {
             let tr = editor.state.tr;
@@ -946,7 +1039,9 @@ export default function TextEditor({
           id="slash-menu"
           className="slash-menu"
           role="listbox"
-          aria-label="Insertar elemento"
+          aria-label={
+            slash.kind === "slash" ? "Insertar elemento" : "Citar una fuente"
+          }
           style={{ left: slash.left, top: slash.top }}
         >
           {slashItems.length ? (
@@ -964,6 +1059,7 @@ export default function TextEditor({
                 onMouseEnter={() => setSlashIndex(i)}
               >
                 {item.label}
+                {item.detail ? <small>{item.detail}</small> : null}
               </div>
             ))
           ) : (
@@ -972,11 +1068,14 @@ export default function TextEditor({
         </div>
       ) : null}
       <div className="writing-scroll">
+        {before}
         <div className="page-label">
           CONTENIDO <span>· Vista de escritura continua</span>
         </div>
         <div className="writing-paper">
+          {top}
           <EditorContent editor={editor} />
+          {bottom}
         </div>
         <p className="writing-hint">
           Usa títulos para organizar tus apartados. La vista previa muestra las

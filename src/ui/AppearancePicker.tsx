@@ -5,20 +5,27 @@ import {
   type TemplateId,
   type CoverId,
 } from "../templates/catalog.js";
+import type { CSSProperties } from "react";
+import { styleVariables } from "../templates/style.js";
 interface Props {
   value: Presentation;
   onTemplate: (id: TemplateId) => void;
   onCover: (id: CoverId) => void;
   compact?: boolean;
+  /** Datos para mostrar miniaturas reales de cada portada. */
+  sample?: { title: string; author: string; institution: string };
 }
 export default function AppearancePicker({
   value,
   onTemplate,
   onCover,
   compact = false,
+  sample,
 }: Props) {
   return (
-    <div className={`appearance-picker ${compact ? "compact" : ""}`}>
+    <div
+      className={`appearance-picker ${compact ? "compact" : ""} ${sample ? "with-thumbnails" : ""}`}
+    >
       <fieldset>
         <legend>Plantilla del documento</legend>
         <div className="template-options">
@@ -33,7 +40,7 @@ export default function AppearancePicker({
               onClick={() => onTemplate(t.id)}
             >
               <span className="template-sample" aria-hidden="true">
-                <strong>Aa</strong>
+                <strong>{sample ? "Título" : "Aa"}</strong>
                 <i />
                 <i />
                 <i />
@@ -63,15 +70,41 @@ export default function AppearancePicker({
               aria-pressed={value.coverId === c.id}
               onClick={() => onCover(c.id)}
             >
-              <span
-                className={`cover-swatch swatch-${c.id}`}
-                aria-hidden="true"
-              >
-                <i />
-                <strong />
-                <em />
-                <small />
-              </span>
+              {sample ? (
+                <span className="cover-thumb" aria-hidden="true">
+                  <span
+                    className={`cover-mini document-theme mini-${c.id}`}
+                    data-template={value.templateId}
+                    style={
+                      styleVariables({
+                        ...value,
+                        coverId: c.id,
+                      }) as CSSProperties
+                    }
+                  >
+                    <span className="mini-institution">
+                      {sample.institution || "MEMORIA ACADÉMICA"}
+                    </span>
+                    <span className="mini-title">
+                      {sample.title || "Título del documento"}
+                    </span>
+                    <span className="mini-rule" />
+                    <span className="mini-author">
+                      {sample.author || "Autor o autora"}
+                    </span>
+                  </span>
+                </span>
+              ) : (
+                <span
+                  className={`cover-swatch swatch-${c.id}`}
+                  aria-hidden="true"
+                >
+                  <i />
+                  <strong />
+                  <em />
+                  <small />
+                </span>
+              )}
               <span>{c.name}</span>
             </button>
           ))}

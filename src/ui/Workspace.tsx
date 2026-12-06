@@ -21,6 +21,8 @@ import TextEditor, { type OutlineItem } from "./TextEditor.js";
 import DesignPanel from "./DesignPanel.js";
 import { getTemplate } from "../templates/catalog.js";
 import CoverPanel from "./CoverPanel.js";
+import { BibliographyBlock, CoverSheet, TocBlock } from "./SheetBlocks.js";
+import { upsertReference } from "./EntryForm.js";
 import { Icon } from "./Icons.js";
 import { Modal } from "./Modal.js";
 import { requestPdf } from "./pdf-client.js";
@@ -42,6 +44,13 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
   const [showDesign, setShowDesign] = useState(false);
   const [showStyle, setShowStyle] = useState(false);
   const [showScholarly, setShowScholarly] = useState(false);
+  const [bibliographyOpen, setBibliographyOpen] = useState(false);
+  const updateScholarly = (scholarly: Project["scholarly"]) =>
+    session.update({ ...session.current, scholarly });
+  // El índice en vivo necesita identificadores estables en los títulos.
+  useEffect(() => {
+    if (editor && project.scholarly.toc) ensureBlockIds(editor);
+  }, [editor, project.scholarly.toc]);
   const references = useMemo(
     () => referenceContext(project.content, project.scholarly),
     [project.content, project.scholarly],
@@ -410,6 +419,57 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
             onReady={setEditor}
             onError={setEditorError}
             onSave={() => void session.flush().catch(() => {})}
+            onCreateSource={(entry) =>
+              updateScholarly({
+                ...session.current.scholarly,
+                references: upsertReference(
+                  session.current.scholarly.references,
+                  entry,
+                ),
+              })
+            }
+            onShowBlock={(block) => {
+              if (editor) ensureBlockIds(editor);
+              if (block === "bibliography") setBibliographyOpen(true);
+              updateScholarly({
+                ...session.current.scholarly,
+                [block]: true,
+              });
+            }}
+            before={
+              <CoverSheet
+                project={project}
+                onChange={(next) => session.update(next)}
+              />
+            }
+            top={
+              <TocBlock
+                context={references}
+                onRemove={() =>
+                  updateScholarly({ ...session.current.scholarly, toc: false })
+                }
+                onGo={(id) =>
+                  editor?.view.dom
+                    .querySelector(`[data-block-id="${CSS.escape(id)}"]`)
+                    ?.scrollIntoView({ behavior: "smooth", block: "center" })
+                }
+              />
+            }
+            bottom={
+              <BibliographyBlock
+                settings={project.scholarly}
+                context={references}
+                open={bibliographyOpen}
+                onChange={updateScholarly}
+                onRemove={() => {
+                  setBibliographyOpen(false);
+                  updateScholarly({
+                    ...session.current.scholarly,
+                    bibliography: false,
+                  });
+                }}
+              />
+            }
           />
           <footer className="editor-status">
             <span>

@@ -2,16 +2,24 @@ import { useState } from "react";
 import type { ReferenceContext } from "../scholarly/model.js";
 import type { RichNode } from "../domain/project.js";
 import { Modal } from "./Modal.js";
+import EntryForm, { blankEntry } from "./EntryForm.js";
+import type { BibliographicEntry } from "../scholarly/model.js";
 export default function ReferenceDialog({
   type,
   context,
   initial,
+  createTitle,
+  onCreateSource,
   onSave,
   onClose,
 }: {
   type: "citation" | "crossReference";
   context: ReferenceContext;
   initial?: RichNode;
+  /** Abre directamente la ficha de una fuente nueva con este título. */
+  createTitle?: string;
+  /** Guarda una fuente nueva; puede lanzar un error con su motivo. */
+  onCreateSource?: (entry: BibliographicEntry) => void;
   onSave: (attrs: NonNullable<RichNode["attrs"]>) => void;
   onClose: () => void;
 }) {
@@ -19,7 +27,10 @@ export default function ReferenceDialog({
       initial?.attrs?.referenceId ?? initial?.attrs?.targetId ?? "",
     ),
     [locator, setLocator] = useState(initial?.attrs?.locator ?? ""),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [newSource, setNewSource] = useState<BibliographicEntry | null>(() =>
+      createTitle !== undefined ? blankEntry(createTitle) : null,
+    );
   const options =
     type === "citation"
       ? context.settings.references.map((r, i) => ({
@@ -73,10 +84,32 @@ export default function ReferenceDialog({
             ))}
           </select>
         </label>
-        {!options.length ? (
+        {type === "citation" && onCreateSource ? (
+          newSource ? (
+            <EntryForm
+              initial={newSource}
+              saveLabel="Guardar fuente"
+              onSave={(entry) => {
+                onCreateSource(entry);
+                setTarget(entry.id);
+                setNewSource(null);
+              }}
+              onCancel={() => setNewSource(null)}
+            />
+          ) : (
+            <button
+              type="button"
+              className="button secondary"
+              onClick={() => setNewSource(blankEntry())}
+            >
+              + Nueva fuente
+            </button>
+          )
+        ) : null}
+        {!options.length && !newSource ? (
           <p className="notice">
             {type === "citation"
-              ? "Añade una ficha en Bibliografía e índice antes de citar."
+              ? "Todavía no hay fuentes. Crea una con «+ Nueva fuente»."
               : "Añade títulos, imágenes, gráficas o tablas al documento."}
           </p>
         ) : null}

@@ -1,4 +1,5 @@
-import InstitutionField from "./InstitutionField.js";
+import { UNIVERSITIES } from "../institutions/catalog.js";
+import { normalizeSearch } from "./menu.js";
 import AppearancePicker from "./AppearancePicker.js";
 import type { InstitutionId } from "../institutions/catalog.js";
 import type { Presentation } from "../templates/catalog.js";
@@ -117,21 +118,34 @@ export default function DocumentDialog({
                 Universidad o institución <small>Opcional</small>
                 <input
                   maxLength={180}
+                  list="university-suggestions"
                   value={institution}
-                  onChange={(e) => onInstitution(e.target.value)}
-                  placeholder="Nombre de la institución"
+                  onChange={(e) => {
+                    // Una sugerencia aplica su universidad; el resto es libre.
+                    const text = normalizeSearch(e.target.value.trim());
+                    const match = UNIVERSITIES.find((u) =>
+                      [u.name, u.shortName].some(
+                        (name) => normalizeSearch(name) === text,
+                      ),
+                    );
+                    if (match && text)
+                      onSetup({ ...setup, institutionId: match.id });
+                    else onInstitution(e.target.value);
+                  }}
+                  placeholder="Escribe o elige una universidad"
                 />
+                <datalist id="university-suggestions">
+                  {UNIVERSITIES.map((u) => (
+                    <option key={u.id} value={u.name}>
+                      {u.shortName}
+                    </option>
+                  ))}
+                </datalist>
               </label>
-              <details className="creation-design">
-                <summary>Universidad, plantilla y portada</summary>
-                <InstitutionField
-                  value={setup.institutionId}
-                  onChange={(institutionId) =>
-                    onSetup({ ...setup, institutionId })
-                  }
-                />
+              <div className="creation-design">
                 <AppearancePicker
                   compact
+                  sample={{ title, author, institution }}
                   value={setup.presentation}
                   onTemplate={(templateId) =>
                     onSetup({
@@ -146,7 +160,7 @@ export default function DocumentDialog({
                     })
                   }
                 />
-              </details>
+              </div>
               <p className="form-hint">
                 <Icon name="shield" size={15} />
                 Se guardará únicamente en este navegador.

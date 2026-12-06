@@ -2789,6 +2789,130 @@ summary::-webkit-details-marker {
 .preview-stale {
   opacity: 0.55;
 }
+.cover-sheet {
+  margin-bottom: 28px;
+  padding: var(--doc-editor-top, 25mm) var(--doc-editor-right, 25mm)
+    var(--doc-editor-bottom, 23mm) var(--doc-editor-side, 25mm);
+  min-height: 0;
+}
+.cover-sheet .document-cover {
+  height: auto;
+  min-height: 200mm;
+}
+.cover-line {
+  display: block;
+}
+.cover-line > span {
+  white-space: nowrap;
+}
+.cover-line:has(> span) {
+  display: flex;
+  align-items: baseline;
+  justify-content: inherit;
+  gap: 4px;
+}
+.cover-field {
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  width: 100%;
+  min-width: 0;
+  padding: 1px 4px;
+  background: transparent;
+  border: 1px dashed transparent;
+  border-radius: 3px;
+}
+.cover-field:hover,
+.cover-field:placeholder-shown {
+  border-color: var(--rule);
+}
+.cover-field::placeholder {
+  color: var(--ink-tertiary);
+  font-weight: 400;
+}
+.cover-field:focus {
+  outline: 2px solid var(--blue-ink);
+  outline-offset: 1px;
+  background: var(--paper);
+}
+.cover-title-field {
+  display: block;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+  line-height: inherit;
+}
+.sheet-block {
+  padding: 0 var(--doc-editor-right, 76px) 0 var(--doc-editor-side, 76px);
+}
+.sheet-toc {
+  padding-top: var(--doc-editor-top, 72px);
+  padding-bottom: 16px;
+  border-bottom: 1px dashed var(--rule);
+}
+.sheet-toc a {
+  cursor: pointer;
+}
+.sheet-bibliography {
+  padding-bottom: var(--doc-editor-bottom, 72px);
+}
+.sheet-block-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  font: 12px system-ui;
+  color: var(--ink-secondary);
+}
+.sheet-block-note {
+  font: 13px system-ui;
+  color: var(--ink-secondary);
+}
+.sheet-entry-actions {
+  display: inline-flex;
+  gap: 8px;
+  margin-left: 8px;
+  font: 12px system-ui;
+}
+.sheet-bibliography .bibliography-form {
+  font: 13px system-ui;
+}
+.slash-menu small {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-secondary);
+  font-weight: 400;
+}
+.cover-thumb {
+  display: block;
+  width: 86px;
+  height: 96px;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+}
+.cover-thumb > .cover-mini {
+  width: 215px;
+  max-width: none;
+  transform: scale(0.4);
+  transform-origin: top left;
+  pointer-events: none;
+}
+.with-thumbnails .template-sample {
+  width: 52px;
+  min-width: 52px;
+  height: 66px;
+}
+.with-thumbnails .template-sample strong {
+  font-size: 11px;
+}
+.creation-design {
+  margin: 4px 0 12px;
+}
 .card-restore {
   margin: 0 10px 8px;
 }

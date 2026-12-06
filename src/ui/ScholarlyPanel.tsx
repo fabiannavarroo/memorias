@@ -1,21 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import EntryForm, { blankEntry, upsertReference } from "./EntryForm.js";
 import {
-  validateEntry,
   type BibliographicEntry,
   type ScholarlySettings,
   type ReferenceContext,
 } from "../scholarly/model.js";
 import { tocEntries, renderBibliography } from "../scholarly/render.js";
 import { Icon } from "./Icons.js";
-const blank = (): BibliographicEntry => ({
-  id: crypto.randomUUID(),
-  author: "",
-  title: "",
-  year: "",
-  publication: "",
-  url: "",
-  doi: "",
-});
 export default function ScholarlyPanel({
   value,
   context,
@@ -31,11 +22,6 @@ export default function ScholarlyPanel({
 }) {
   const [entry, setEntry] = useState<BibliographicEntry | null>(null),
     [error, setError] = useState("");
-  const firstField = useRef<HTMLInputElement>(null);
-  const entryId = entry?.id;
-  useEffect(() => {
-    if (entryId) firstField.current?.focus();
-  }, [entryId]);
   const patch = (changes: Partial<ScholarlySettings>) =>
     onChange({ ...value, ...changes });
   function move(index: number, direction: number) {
@@ -78,87 +64,22 @@ export default function ScholarlyPanel({
         <button
           className="button secondary"
           onClick={() => {
-            setEntry(blank());
+            setEntry(blankEntry());
             setError("");
           }}
         >
           Añadir referencia
         </button>
         {entry ? (
-          <form
-            className="bibliography-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              try {
-                const valid = validateEntry(entry),
-                  exists = value.references.some((r) => r.id === valid.id);
-                if (!exists && value.references.length >= 200)
-                  throw Error("Puedes guardar hasta 200 referencias.");
-                patch({
-                  references: exists
-                    ? value.references.map((r) =>
-                        r.id === valid.id ? valid : r,
-                      )
-                    : [...value.references, valid],
-                });
-                setEntry(null);
-                setError("");
-              } catch (err) {
-                setError(
-                  err instanceof Error
-                    ? err.message
-                    : "No se ha podido guardar la ficha.",
-                );
-              }
+          <EntryForm
+            initial={entry}
+            onSave={(valid) => {
+              patch({ references: upsertReference(value.references, valid) });
+              setEntry(null);
+              setError("");
             }}
-          >
-            <p className="field-note">
-              Los campos marcados con <span aria-hidden="true">*</span> son
-              obligatorios.
-            </p>
-            {(
-              [
-                ["author", "Autor o autores", 200],
-                ["title", "Título de la referencia", 400],
-                ["year", "Año", 40],
-                ["publication", "Editorial o publicación", 240],
-                ["url", "URL", 2048],
-                ["doi", "DOI", 200],
-              ] as const
-            ).map(([key, label, max], index) => (
-              <label className="field compact" key={key}>
-                <span>
-                  {label}
-                  {key === "title" ? (
-                    <span className="required-mark" aria-hidden="true">
-                      *
-                    </span>
-                  ) : null}
-                </span>
-                <input
-                  ref={index === 0 ? firstField : undefined}
-                  required={key === "title"}
-                  aria-required={key === "title" ? true : undefined}
-                  type="text"
-                  maxLength={max}
-                  value={entry[key]}
-                  onChange={(e) =>
-                    setEntry({ ...entry, [key]: e.target.value })
-                  }
-                />
-              </label>
-            ))}
-            <div className="grid-actions">
-              <button className="button primary">Guardar ficha</button>
-              <button
-                type="button"
-                className="text-button"
-                onClick={() => setEntry(null)}
-              >
-                Cancelar ficha
-              </button>
-            </div>
-          </form>
+            onCancel={() => setEntry(null)}
+          />
         ) : null}
         <ol className="reference-list">
           {value.references.map((r, i) => (
