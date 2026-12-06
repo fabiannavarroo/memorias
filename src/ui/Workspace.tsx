@@ -223,6 +223,7 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
           </button>
           <button
             className="button primary"
+            aria-label={pdfBusy ? "Preparando el PDF" : "Exportar PDF"}
             disabled={pdfBusy}
             onClick={() => void pdf(false)}
           >

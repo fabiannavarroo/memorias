@@ -34,13 +34,18 @@ export function CoverSheet({
   ): ReactNode => (
     <span className="cover-line">
       {prefix && c[key] ? <span>{prefix}: </span> : null}
-      <input
-        className="cover-field"
+      {/* Área de una línea que se ajusta al ancho, como en la portada del PDF. */}
+      <textarea
+        className="cover-field cover-wrap-field"
         aria-label={label}
         placeholder={label}
         maxLength={max}
+        rows={1}
         value={c[key]}
-        onChange={(e) => set(key, e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.preventDefault();
+        }}
+        onChange={(e) => set(key, e.target.value.replace(/\n/g, " "))}
       />
     </span>
   );

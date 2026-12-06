@@ -73,6 +73,7 @@ summary {
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
+textarea:focus-visible,
 a:focus-visible,
 summary:focus-visible,
 [contenteditable]:focus-visible {
@@ -166,7 +167,7 @@ summary {
   background: var(--paper-inset);
 }
 .eyebrow {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 1.4px;
   color: var(--ink-tertiary);
@@ -230,7 +231,7 @@ summary {
 }
 .brand small {
   display: block;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 400;
   letter-spacing: 0.1px;
   margin-top: 4px;
@@ -265,7 +266,7 @@ summary {
   background: var(--rule-soft);
 }
 .count {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--ink-tertiary);
 }
@@ -286,14 +287,14 @@ summary {
   color: var(--ink);
 }
 .local-note p {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
 }
 .local-note .text-button {
-  font-size: 11px;
+  font-size: 12px;
 }
 .sidebar-foot {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-tertiary);
   border-top: 1px solid var(--rule);
   padding: 20px 12px 0;
@@ -322,7 +323,7 @@ summary {
   align-items: center;
   gap: 7px;
   color: var(--ink-secondary);
-  font-size: 11px;
+  font-size: 12px;
 }
 .local-badge > span,
 .saved-dot {
@@ -399,7 +400,7 @@ summary {
   align-items: center;
   gap: 8px;
   color: var(--ink-tertiary);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .sort-field select {
@@ -421,7 +422,7 @@ summary {
   font-weight: 600;
 }
 .collection-label > span {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-tertiary);
 }
 .document-grid {
@@ -520,7 +521,7 @@ summary {
   text-overflow: ellipsis;
 }
 .card-info p {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-tertiary);
   margin-top: 5px;
   white-space: nowrap;
@@ -583,7 +584,7 @@ summary::-webkit-details-marker {
   justify-content: space-between;
   border-top: 1px solid var(--rule-soft);
   padding: 14px 16px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-tertiary);
   gap: 8px;
 }
@@ -599,7 +600,7 @@ summary::-webkit-details-marker {
   justify-content: center;
   gap: 7px;
   color: var(--ink-tertiary);
-  font-size: 10px;
+  font-size: 12px;
   margin: 48px 0 8px;
   line-height: 1.7;
 }
@@ -717,7 +718,7 @@ summary::-webkit-details-marker {
 .field small {
   font-weight: 400;
   color: var(--ink-tertiary);
-  font-size: 10px;
+  font-size: 12px;
 }
 .field input {
   width: 100%;
@@ -736,7 +737,7 @@ summary::-webkit-details-marker {
   background: var(--paper);
 }
 .form-hint {
-  font-size: 11px;
+  font-size: 12px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -777,7 +778,7 @@ summary::-webkit-details-marker {
   font-size: 13px;
 }
 .pdf-loading small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-tertiary);
 }
 .spinner {
@@ -875,7 +876,7 @@ summary::-webkit-details-marker {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-tertiary);
 }
 .save-state.saved {
@@ -889,7 +890,7 @@ summary::-webkit-details-marker {
   gap: 8px;
 }
 .workspace-actions .button {
-  font-size: 11px;
+  font-size: 12px;
   padding: 10px 12px;
 }
 .workspace-body {
@@ -942,14 +943,14 @@ summary::-webkit-details-marker {
 }
 .outline-link.level-2 {
   padding-left: 18px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .outline-link.level-3 {
   padding-left: 28px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .outline-empty {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-tertiary);
   line-height: 1.8;
   padding: 0 0 12px;
@@ -965,7 +966,7 @@ summary::-webkit-details-marker {
   align-items: center;
   gap: 6px;
   color: var(--ink-tertiary);
-  font-size: 10px;
+  font-size: 12px;
 }
 .editor-main {
   display: flex;
@@ -980,7 +981,7 @@ summary::-webkit-details-marker {
   justify-content: space-between;
   padding: 14px 28px;
   min-height: 58px;
-  font-size: 11px;
+  font-size: 12px;
   border-bottom: 1px solid var(--rule);
 }
 .document-subbar > span {
@@ -989,7 +990,7 @@ summary::-webkit-details-marker {
   gap: 7px;
 }
 .document-subbar .text-button {
-  font-size: 11px;
+  font-size: 12px;
 }
 .editor-toolbar {
   padding: 8px 20px;
@@ -1034,7 +1035,7 @@ summary::-webkit-details-marker {
 .format-select,
 .align-select {
   border: 0;
-  font-size: 11px;
+  font-size: 12px;
   padding: 7px 5px;
   background: var(--paper);
   color: var(--ink-secondary);
@@ -1051,14 +1052,14 @@ summary::-webkit-details-marker {
   padding: 28px 32px 32px;
 }
 .page-label {
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 1px;
   color: var(--ink-tertiary);
   max-width: 794px;
   margin: 0 auto 12px;
 }
 .page-label span {
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0;
   color: var(--ink-tertiary);
   margin-left: 5px;
@@ -1165,9 +1166,13 @@ summary::-webkit-details-marker {
 .ProseMirror-selectednode {
   outline: 2px solid var(--focus);
 }
+/* Imágenes y tablas marcan su propia selección sin el contorno general. */
+.ProseMirror-selectednode:has(> .image-node, > .table-node) {
+  outline: none;
+}
 .writing-hint {
   max-width: 794px;
-  font-size: 10px;
+  font-size: 12px;
   text-align: center;
   color: var(--ink-tertiary);
   margin: 20px auto 0;
@@ -1180,7 +1185,7 @@ summary::-webkit-details-marker {
   align-items: center;
   gap: 12px;
   padding: 8px 24px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-tertiary);
   border-top: 1px solid var(--rule);
   background: var(--paper);
@@ -1198,13 +1203,13 @@ summary::-webkit-details-marker {
   margin: 10px 0;
 }
 .panel-heading p {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--ink-tertiary);
   margin-bottom: 28px;
 }
 .field.compact {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   margin-bottom: 18px;
   gap: 8px;
@@ -1222,7 +1227,7 @@ summary::-webkit-details-marker {
   font-size: 11px;
 }
 .panel-note p {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.8;
   color: var(--ink-tertiary);
   margin-top: 8px;
@@ -1321,7 +1326,7 @@ summary::-webkit-details-marker {
   }
   .nav-item {
     width: auto;
-    font-size: 11px;
+    font-size: 12px;
     min-height: 36px;
     padding: 8px;
   }
@@ -1356,7 +1361,7 @@ summary::-webkit-details-marker {
     font-size: 0;
   }
   .sort-field select {
-    font-size: 11px;
+    font-size: 12px;
     max-width: 170px;
   }
   .document-grid {
@@ -1466,10 +1471,10 @@ summary::-webkit-details-marker {
     padding: 0 20px;
   }
   .breadcrumb {
-    font-size: 10px;
+    font-size: 12px;
   }
   .local-badge {
-    font-size: 9px;
+    font-size: 12px;
     gap: 4px;
   }
   .library-content {
@@ -1515,7 +1520,7 @@ summary::-webkit-details-marker {
     align-items: flex-start;
   }
   .workspace-actions .button {
-    font-size: 10px;
+    font-size: 12px;
     gap: 5px;
   }
   .workspace-actions svg {
@@ -1534,11 +1539,11 @@ summary::-webkit-details-marker {
   }
   .format-select {
     width: 103px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .align-select {
     max-width: 84px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .document-subbar .muted {
     display: none;
@@ -1567,10 +1572,10 @@ summary::-webkit-details-marker {
     padding: 10px 12px;
   }
   .notice {
-    font-size: 11px;
+    font-size: 12px;
   }
   .editor-status {
-    font-size: 9px;
+    font-size: 12px;
   }
   .cover-panel {
     top: 180px;
@@ -1625,7 +1630,7 @@ summary::-webkit-details-marker {
   min-width: 0;
 }
 .appearance-picker legend {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--ink);
   margin-bottom: 12px;
@@ -1662,12 +1667,12 @@ summary::-webkit-details-marker {
 }
 .template-option strong {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 .template-option small {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.6;
   color: var(--ink-secondary);
   margin-top: 4px;
@@ -1718,7 +1723,7 @@ summary::-webkit-details-marker {
   border: 1px solid var(--rule);
   border-radius: 7px;
   background: var(--paper);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.3;
   text-align: center;
 }
@@ -1771,7 +1776,7 @@ summary::-webkit-details-marker {
   align-items: flex-start;
 }
 .appearance-note {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-tertiary);
   line-height: 1.7;
 }
@@ -1785,19 +1790,19 @@ summary::-webkit-details-marker {
   font-weight: 600;
 }
 .logo-upload > p {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--ink-secondary);
   margin: 10px 0 16px;
 }
 .logo-upload > small {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-tertiary);
   margin-top: 10px;
 }
 .logo-upload .button {
-  font-size: 11px;
+  font-size: 12px;
   width: 100%;
 }
 .logo-upload > .notice {
@@ -1820,7 +1825,7 @@ summary::-webkit-details-marker {
   object-fit: contain;
 }
 .logo-preview span {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-tertiary);
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -1880,7 +1885,7 @@ summary::-webkit-details-marker {
   margin-top: 12px;
 }
 .card-design-label {
-  font-size: 9px;
+  font-size: 11px;
   color: var(--ink-tertiary);
   padding: 0 16px 14px;
   line-height: 1.6;
@@ -1896,7 +1901,7 @@ summary::-webkit-details-marker {
     gap: 16px;
   }
   .document-design-actions .text-button {
-    font-size: 10px;
+    font-size: 12px;
   }
   .design-panel {
     width: 300px;
@@ -1904,7 +1909,7 @@ summary::-webkit-details-marker {
 }
 @media (max-width: 480px) {
   .document-subbar > span {
-    font-size: 10px;
+    font-size: 12px;
     max-width: 145px;
   }
   .document-design-actions {
@@ -1943,7 +1948,7 @@ summary::-webkit-details-marker {
 .style-panel label {
   display: grid;
   gap: 8px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-secondary);
 }
 .style-panel :is(input:not([type="checkbox"]):not([type="color"]), select) {
@@ -1995,7 +2000,7 @@ summary::-webkit-details-marker {
   border: 1px solid var(--rule);
   border-radius: 8px;
   padding: 8px;
-  font-size: 10px;
+  font-size: 12px;
   text-align: left;
   background: var(--paper);
 }
@@ -2015,13 +2020,13 @@ summary::-webkit-details-marker {
   line-height: 1.6;
 }
 .style-panel .field-note {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--ink-tertiary);
   margin: 0;
 }
 .style-panel .text-button {
-  font-size: 11px;
+  font-size: 12px;
   text-align: left;
   justify-content: flex-start;
 }
@@ -2048,7 +2053,7 @@ summary::-webkit-details-marker {
 .restore-style {
   margin: 24px 0 16px;
   width: 100%;
-  font-size: 11px;
+  font-size: 12px;
 }
 .document-design-actions {
   flex-wrap: wrap;
@@ -2234,7 +2239,7 @@ summary::-webkit-details-marker {
 .data-grid th button {
   display: block;
   margin: 4px auto;
-  font-size: 10px;
+  font-size: 12px;
 }
 .data-grid textarea {
   min-width: 100px;
@@ -2257,10 +2262,10 @@ summary::-webkit-details-marker {
     gap: 8px;
   }
   .academic-dialog .button {
-    font-size: 11px;
+    font-size: 12px;
   }
   .academic-node-actions {
-    font-size: 10px;
+    font-size: 12px;
   }
 }
 
@@ -2306,12 +2311,12 @@ summary::-webkit-details-marker {
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
   margin: 16px 0;
 }
 .scholarly-panel .field-note {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--ink-tertiary);
   margin: 12px 0;
@@ -2347,7 +2352,7 @@ summary::-webkit-details-marker {
   line-height: 1.5;
 }
 .reference-list p {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-tertiary);
   line-height: 1.5;
   margin: 4px 0;
@@ -2359,13 +2364,13 @@ summary::-webkit-details-marker {
   margin-top: 8px;
 }
 .reference-list-actions button {
-  font-size: 11px;
+  font-size: 12px;
 }
 .toc-quick-preview {
   border: 1px solid var(--rule);
   padding: 12px;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
 }
 .toc-quick-preview ul {
@@ -2414,7 +2419,7 @@ summary::-webkit-details-marker {
 .pdf-result {
   margin: 0;
   padding: 8px 24px;
-  font-size: 11px;
+  font-size: 12px;
   background: var(--blue-wash);
   color: var(--ink-secondary);
 }
@@ -2525,7 +2530,7 @@ summary::-webkit-details-marker {
   bottom: calc(100% + 8px);
   left: 50%;
   transform: translateX(-50%);
-  z-index: 15;
+  z-index: 5;
   display: none;
   flex-wrap: wrap;
   align-items: center;
@@ -2751,7 +2756,7 @@ summary::-webkit-details-marker {
 }
 .table-sheet-actions .check-field {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
 }
 @media (hover: none) {
   .table-sheet-actions {
@@ -2799,6 +2804,10 @@ summary::-webkit-details-marker {
   height: auto;
   min-height: 200mm;
 }
+.cover-sheet .document-cover :is(p, h1) {
+  align-self: stretch;
+  width: 100%;
+}
 .cover-line {
   display: block;
 }
@@ -2837,7 +2846,8 @@ summary::-webkit-details-marker {
   outline-offset: 1px;
   background: var(--paper);
 }
-.cover-title-field {
+.cover-title-field,
+.cover-wrap-field {
   display: block;
   resize: none;
   overflow: hidden;
@@ -2858,6 +2868,37 @@ summary::-webkit-details-marker {
 .sheet-bibliography {
   padding-bottom: var(--doc-editor-bottom, 72px);
 }
+/* La bibliografía de la hoja usa la tipografía del documento, como en el PDF. */
+.document-theme .sheet-bibliography {
+  font-family: var(--doc-body-font);
+  color: var(--doc-text);
+  font-size: var(--doc-body-size);
+  line-height: var(--doc-line-height);
+}
+.document-theme .sheet-bibliography h1 {
+  font-family: var(--doc-heading-font);
+  color: var(--doc-accent);
+  font-size: var(--doc-h1);
+  margin: 0 0 18pt;
+}
+@media (max-width: 800px) {
+  .sheet-block {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .cover-sheet {
+    padding: 40px 32px;
+  }
+}
+@media (max-width: 480px) {
+  .sheet-block {
+    padding-left: 22px;
+    padding-right: 22px;
+  }
+  .cover-sheet {
+    padding: 28px 22px;
+  }
+}
 .sheet-block-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2867,6 +2908,9 @@ summary::-webkit-details-marker {
   margin-top: 10px;
   font: 12px system-ui;
   color: var(--ink-secondary);
+}
+.sheet-block-actions small {
+  font-size: inherit;
 }
 .sheet-block-note {
   font: 13px system-ui;
@@ -2908,7 +2952,7 @@ summary::-webkit-details-marker {
   height: 66px;
 }
 .with-thumbnails .template-sample strong {
-  font-size: 11px;
+  font-size: 12px;
 }
 .creation-design {
   margin: 4px 0 12px;
@@ -2919,6 +2963,14 @@ summary::-webkit-details-marker {
 .required-mark {
   color: var(--danger);
   margin-left: 3px;
+}
+.bibliography-form > .field-note {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  margin: 0 0 8px;
+}
+.modal .bibliography-form {
+  margin: 12px 0;
 }
 .bibliography-form .grid-actions {
   position: sticky;
@@ -2932,4 +2984,72 @@ summary::-webkit-details-marker {
   font-size: 14px;
   line-height: 1.8;
   padding-left: 24px;
+}
+
+/* Cabecera compacta en móvil: acciones solo con icono en la fila del título. */
+@media (max-width: 480px) {
+  .workspace-header {
+    min-height: 0;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .document-heading {
+    flex: 1 1 0;
+  }
+  .workspace-actions {
+    width: auto;
+    border-top: 0;
+    padding-top: 0;
+    gap: 6px;
+  }
+  .workspace-actions .copy-button {
+    margin-right: 0;
+  }
+  .workspace-actions .button {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .workspace-actions .button span {
+    display: none;
+  }
+  .workspace-actions svg {
+    width: 18px;
+  }
+  .document-subbar {
+    padding: 6px 10px;
+    min-height: 0;
+  }
+  .document-subbar > span {
+    display: none;
+  }
+  .document-design-actions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: flex-start;
+    gap: 14px;
+    width: 100%;
+  }
+  .document-design-actions .text-button {
+    white-space: nowrap;
+    min-height: 36px;
+  }
+  .document-design-actions .text-button span {
+    max-width: none;
+  }
+  .academic-insert .menu-panel {
+    right: auto;
+    left: 0;
+  }
+  .storage-info .storage-info-panel {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: 60px;
+    width: auto;
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+  }
 }

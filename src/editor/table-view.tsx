@@ -30,11 +30,14 @@ export default function TableView({
   onMove: (direction: -1 | 1) => void;
   onEdit: () => void;
 }) {
-  const [focus, setFocus] = useState({ row: 0, col: 0 });
+  // Sin celda enfocada, «+ Fila» y «+ Columna» añaden al final.
+  const [focus, setFocus] = useState<{ row: number; col: number } | null>(
+    null,
+  );
   const rows = data.cells.length,
     cols = data.cells[0]!.length;
-  const row = Math.min(focus.row, rows - 1),
-    col = Math.min(focus.col, cols - 1);
+  const row = Math.min(focus?.row ?? rows - 1, rows - 1),
+    col = Math.min(focus?.col ?? cols - 1, cols - 1);
   const update = (changes: Partial<TableData>) =>
     props.updateAttributes({ data: { ...data, ...changes } });
   function setCell(i: number, j: number, value: string) {

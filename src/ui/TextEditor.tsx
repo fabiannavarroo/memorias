@@ -432,7 +432,16 @@ export default function TextEditor({
             const key = `${kind}:${value.query}`;
             if (slashQuery.current !== key) setSlashIndex(0);
             slashQuery.current = key;
-            setSlash({ ...value, kind, ...slashPosition(coords) });
+            const next = { ...value, kind, ...slashPosition(coords) };
+            // Sin cambios no hay nuevo estado: evita bucles de renderizado.
+            setSlash((previous) =>
+              previous &&
+              (Object.keys(next) as (keyof typeof next)[]).every(
+                (k) => previous[k] === next[k],
+              )
+                ? previous
+                : next,
+            );
           },
           onKeyDown: (event) => slashKeys.current(event),
         }),
@@ -685,21 +694,6 @@ export default function TextEditor({
           },
         ];
   const slashActive = slash ? slashItems[slashIndex] : undefined;
-  useEffect(() => {
-    const dom = editor?.view.dom;
-    if (!dom) return;
-    if (slash) {
-      dom.setAttribute("aria-expanded", "true");
-      dom.setAttribute("aria-controls", "slash-menu");
-      if (slashActive)
-        dom.setAttribute("aria-activedescendant", `slash-${slashActive.id}`);
-      else dom.removeAttribute("aria-activedescendant");
-    } else {
-      dom.removeAttribute("aria-expanded");
-      dom.removeAttribute("aria-controls");
-      dom.removeAttribute("aria-activedescendant");
-    }
-  }, [editor, slash, slashActive]);
   if (!editor || !state) return <p role="status">Preparando la hoja…</p>;
   function runInsert(item: InsertItem, from: number, to: number) {
     if (!editor) return;
@@ -1065,6 +1059,12 @@ export default function TextEditor({
           ) : (
             <p className="slash-empty">Sin resultados</p>
           )}
+          {/* No se tocan atributos del editor: ProseMirror releería el documento. */}
+          <span className="sr-only" role="status">
+            {slashActive
+              ? `${slashActive.label}. ${slashIndex + 1} de ${slashItems.length}`
+              : "Sin resultados"}
+          </span>
         </div>
       ) : null}
       <div className="writing-scroll">
