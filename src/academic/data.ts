@@ -15,6 +15,8 @@ export interface TableData {
   header: boolean;
   widths: number[];
   aligns: ("left" | "center" | "right")[];
+  /** Sin «Tabla N.» aunque la numeración esté activada. */
+  unnumbered?: boolean;
 }
 export interface ImageData {
   kind: "image";
@@ -25,6 +27,8 @@ export interface ImageData {
   align: "left" | "center" | "right";
   /** Alineación del pie; si falta, se centra. */
   captionAlign?: "left" | "center" | "right";
+  /** Sin «Figura N.» aunque la numeración esté activada. */
+  unnumbered?: boolean;
 }
 export interface ChartData {
   kind: "chart";
@@ -51,6 +55,8 @@ export interface ChartData {
   legend: boolean;
   xScale: "value" | "log";
   yScale: "value" | "log";
+  /** Sin «Figura N.» aunque la numeración esté activada. */
+  unnumbered?: boolean;
 }
 export type AcademicData = FormulaData | TableData | ImageData | ChartData;
 export const CHART_TYPES = [
@@ -202,7 +208,16 @@ export function validateAcademic(value: unknown): AcademicData {
     kind = pick(v.kind, ["formula", "table", "image", "chart"] as const);
   const allowed = {
     formula: ["kind", "latex", "display", "structure"],
-    table: ["kind", "title", "caption", "cells", "header", "widths", "aligns"],
+    table: [
+      "kind",
+      "title",
+      "caption",
+      "cells",
+      "header",
+      "widths",
+      "aligns",
+      "unnumbered",
+    ],
     image: [
       "kind",
       "image",
@@ -211,6 +226,7 @@ export function validateAcademic(value: unknown): AcademicData {
       "widthPercent",
       "align",
       "captionAlign",
+      "unnumbered",
     ],
     chart: [
       "kind",
@@ -227,10 +243,13 @@ export function validateAcademic(value: unknown): AcademicData {
       "legend",
       "xScale",
       "yScale",
+      "unnumbered",
     ],
   }[kind];
   if (Object.keys(v).some((k) => !allowed.includes(k)))
     throw Error("El elemento contiene datos no permitidos.");
+  const unnumbered =
+    v.unnumbered === undefined ? {} : bool(v.unnumbered) ? { unnumbered: true } : {};
   if (kind === "formula") {
     const latex = stringValue(v.latex, 3000);
     if (
@@ -278,6 +297,7 @@ export function validateAcademic(value: unknown): AcademicData {
       ...(v.captionAlign !== undefined
         ? { captionAlign: pick(v.captionAlign, ["left", "center", "right"]) }
         : {}),
+      ...unnumbered,
     };
   }
   if (kind === "table") {
@@ -301,6 +321,7 @@ export function validateAcademic(value: unknown): AcademicData {
       header: bool(v.header),
       widths,
       aligns: v.aligns.map((x) => pick(x, ["left", "center", "right"])),
+      ...unnumbered,
     };
   }
   const data = gridValue(v.data);
@@ -329,6 +350,7 @@ export function validateAcademic(value: unknown): AcademicData {
     legend: bool(v.legend),
     xScale: pick(v.xScale, ["value", "log"]),
     yScale: pick(v.yScale, ["value", "log"]),
+    ...unnumbered,
   };
   chartNumbers(result);
   return result;

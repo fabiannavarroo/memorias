@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { NodeViewProps } from "@tiptap/react";
 import type { ImageData } from "../academic/data.js";
+import NumberToggle from "./number-toggle.js";
 const ALIGNS = [
   ["left", "Izquierda"],
   ["center", "Centro"],
@@ -138,6 +139,11 @@ export default function ImageView({
             onChange={(e) => update({ alt: e.target.value })}
           />
         </label>
+        <NumberToggle
+          kind="figure"
+          unnumbered={!!data.unnumbered}
+          onChange={(unnumbered) => update({ unnumbered })}
+        />
         <button type="button" onClick={onEdit}>
           Editar imagen
         </button>

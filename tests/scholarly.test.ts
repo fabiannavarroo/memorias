@@ -15,6 +15,7 @@ import {
   ProjectDatabase,
 } from "../src/persistence/repository.js";
 import { scholarlyFixture } from "./scholarly-fixture.js";
+import { validateAcademic } from "../src/academic/data.js";
 import { renderRichText } from "../src/pdf/rich-text.js";
 test("Los números de citas, figuras y tablas se recalculan por ID sin modificar el contenido", () => {
   const p = scholarlyFixture(),
@@ -39,6 +40,23 @@ test("Los números de citas, figuras y tablas se recalculan por ID sin modificar
   const moved = referenceContext(p.content, p.scholarly);
   assert.equal(moved.byId.get("imagen")?.label, "Figura 2");
   assert.equal(moved.byId.get("tabla")?.label, "Tabla 1");
+});
+test("Un elemento sin número no muestra «Figura N.» ni consume número", () => {
+  const p = scholarlyFixture(),
+    nodes = p.content.content!,
+    first = nodes.find((n) => n.attrs?.id === "imagen")!,
+    before = referenceContext(p.content, p.scholarly).byId.get("second-image")!
+      .label;
+  first.attrs!.data = validateAcademic({ ...first.attrs!.data, unnumbered: true });
+  const ctx = referenceContext(p.content, p.scholarly);
+  assert.equal(ctx.byId.get("imagen")?.prefix, "");
+  assert.match(ctx.byId.get("imagen")?.label ?? "", /^figura «/);
+  assert.equal(
+    ctx.byId.get("second-image")?.label,
+    `Figura ${Number(before.split(" ")[1]) - 1}`,
+  );
+  assert.equal(ctx.byId.get("tabla")?.label, "Tabla 1");
+  assert.deepEqual(validateContent(p.content), p.content);
 });
 test("La bibliografía, citas y referencias internas sobreviven a guardado y copia", async () => {
   const p = scholarlyFixture(),

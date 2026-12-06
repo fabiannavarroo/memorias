@@ -346,3 +346,27 @@ test("Las citas se editan y una referencia sin destino puede repararse antes de 
     await pending
   ).saveAs(resolve("tmp/pdfs/fase-5/referencias-reparadas.pdf"));
 });
+test("Se puede quitar «Figura N.» solo de una imagen concreta", async ({
+  page,
+}) => {
+  await open(page, scholarlyFixture());
+  const caption = page.locator(".academic-image figcaption").first();
+  await expect(caption).toContainText(/Figura \d+\./);
+  const image = page.locator(".academic-image").first();
+  await image.locator("img").click();
+  await image.getByRole("button", { name: "Quitar número", exact: true }).click();
+  await expect(caption).not.toContainText("Figura");
+  // Las demás figuras siguen numeradas y la secuencia se recalcula.
+  await expect(page.getByRole("figure").nth(1)).toHaveAccessibleName(/^Figura 1\./);
+  await expect(page.locator(".figure-prefix").first()).toContainText("Figura 4.");
+  await expect(
+    page.getByRole("button", { name: "Poner número", exact: true }),
+  ).toHaveCount(1);
+  const saved = await snapshot(page);
+  expect(
+    saved.content.content!.some(
+      (n) => (n.attrs?.data as { unnumbered?: boolean })?.unnumbered,
+    ),
+  ).toBe(true);
+  await page.screenshot({ path: "tmp/revision/sin-numero.png" });
+});

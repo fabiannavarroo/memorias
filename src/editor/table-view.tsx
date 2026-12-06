@@ -1,3 +1,4 @@
+import NumberToggle from "./number-toggle.js";
 import { useState } from "react";
 import type { NodeViewProps } from "@tiptap/react";
 import type { TableData } from "../academic/data.js";
@@ -163,6 +164,11 @@ export default function TableView({
           />
           Primera fila como encabezado
         </label>
+        <NumberToggle
+          kind="table"
+          unnumbered={!!data.unnumbered}
+          onChange={(unnumbered) => update({ unnumbered })}
+        />
         <button type="button" onClick={onEdit}>
           Más opciones
         </button>

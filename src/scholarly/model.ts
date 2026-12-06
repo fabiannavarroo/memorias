@@ -176,8 +176,10 @@ export function referenceContext(
       data &&
       (data.kind === "table" || data.kind === "image" || data.kind === "chart")
     ) {
+      // Los elementos marcados «sin número» no consumen número de la secuencia.
       const kind = data.kind === "table" ? "table" : "figure",
-        number = kind === "table" ? ++table : ++figure,
+        numbered = settings.numberObjects && !data.unnumbered,
+        number = !numbered ? 0 : kind === "table" ? ++table : ++figure,
         name = kind === "table" ? "Tabla" : "Figura";
       const title =
         data.kind === "table"
@@ -185,7 +187,7 @@ export function referenceContext(
           : data.kind === "image"
             ? data.caption || data.alt
             : data.caption || data.title;
-      const prefix = settings.numberObjects ? `${name} ${number}.` : "";
+      const prefix = numbered ? `${name} ${number}.` : "";
       targets.push({
         id,
         anchor: blockAnchor(id),
@@ -193,7 +195,7 @@ export function referenceContext(
         title,
         level: 0,
         prefix,
-        label: settings.numberObjects
+        label: numbered
           ? `${name} ${number}`
           : `${name.toLowerCase()} «${title || "sin título"}»`,
       });

@@ -14,6 +14,7 @@ import {
 import { academicHtml } from "../academic/render.js";
 import ImageView from "./image-view.js";
 import TableView from "./table-view.js";
+import NumberToggle from "./number-toggle.js";
 type Options = {
   onEdit: (pos: number, data: AcademicData, id: string | null) => void;
 };
@@ -117,6 +118,15 @@ function AcademicView(props: NodeViewProps) {
         <button type="button" onClick={edit}>
           Editar {KIND_LABELS[data.kind].toLowerCase()}
         </button>
+        {data.kind === "chart" && !inline ? (
+          <NumberToggle
+            kind="figure"
+            unnumbered={!!data.unnumbered}
+            onChange={(unnumbered) =>
+              props.updateAttributes({ data: { ...data, unnumbered } })
+            }
+          />
+        ) : null}
         {!inline ? (
           <>
             <button
