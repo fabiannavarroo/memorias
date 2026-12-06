@@ -101,6 +101,8 @@ test("Tabla, CSV con vista previa y edición de filas, columnas y celdas tras re
 }) => {
   await open(page);
   await insert(page, "Tabla");
+  // La importación está plegada: se abre al usarla.
+  await page.getByText("Importar desde Excel o CSV", { exact: true }).click();
   await page.getByLabel("Archivo CSV o TSV", { exact: true }).setInputFiles({
     name: "tabla.csv",
     mimeType: "text/csv",
@@ -164,6 +166,8 @@ test("Pegar desde Excel abre confirmación y conserva fórmulas como texto; CSV 
   await expect(
     page.getByLabel("Fila 2, columna 2", { exact: true }),
   ).toHaveValue("=2+2");
+  // La importación está plegada: se abre al usarla.
+  await page.getByText("Importar desde Excel o CSV", { exact: true }).click();
   await page.getByLabel("Datos pegados", { exact: true }).fill('A;B\n"mal');
   await page
     .getByRole("button", { name: "Preparar vista previa", exact: true })
@@ -235,6 +239,8 @@ test("Gráfica desde tabla, separador decimal, datos ausentes y edición de tipo
   await expect(
     page.getByRole("button", { name: "Insertar elemento", exact: true }),
   ).toBeDisabled();
+  // La importación está plegada: se abre al usarla.
+  await page.getByText("Importar desde Excel o CSV", { exact: true }).click();
   await page
     .getByLabel("Datos pegados", { exact: true })
     .fill("X;Respuesta\n1;1,25\n2;\n3;3,75");
@@ -263,9 +269,7 @@ test("Gráfica desde tabla, separador decimal, datos ausentes y edición de tipo
   await expect(
     page.getByRole("dialog").getByLabel("Fila 3, columna 2", { exact: true }),
   ).toHaveValue("");
-  await page
-    .getByLabel("Tipo de gráfica", { exact: true })
-    .selectOption("scatter");
+  await page.getByRole("radio", { name: "Dispersión", exact: true }).click();
   await page
     .getByRole("button", { name: "Guardar elemento", exact: true })
     .click();

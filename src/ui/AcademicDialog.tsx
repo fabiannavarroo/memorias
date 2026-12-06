@@ -3,6 +3,7 @@ import { useState, useMemo, useRef, type FormEvent } from "react";
 import type { RichNode } from "../domain/project.js";
 import {
   KIND_LABELS,
+  isErrorChart,
   isPieChart,
   newAcademic,
   equalWidths,
@@ -185,52 +186,44 @@ function ChartFields({
           </select>
         </label>
       ) : null}
-      <div className="academic-fields">
-        <label className="field">
-          Tipo de gráfica
-          <select
-            aria-label="Tipo de gráfica"
-            value={data.chartType}
-            onChange={(e) =>
-              onChange({
-                ...data,
-                chartType: e.target.value as ChartData["chartType"],
-                xScale: "value",
-              })
-            }
-          >
-            <option value="line">Líneas</option>
-            <option value="area">Área</option>
-            <option value="bar">Barras</option>
-            <option value="barStacked">Barras apiladas</option>
-            <option value="barHorizontal">Barras horizontales</option>
-            <option value="scatter">Dispersión</option>
-            <option value="pie">Quesito (sectores)</option>
-            <option value="doughnut">Anillo</option>
-          </select>
-        </label>
-      </div>
-      {isPieChart(data.chartType) ? (
-        <p>
-          La primera columna da el nombre de cada sector y la segunda, su valor.
-          Solo se usa la primera serie y los porcentajes se calculan solos.
-        </p>
-      ) : (
-        <p>
-          La primera fila contiene nombres de series. La primera columna es X;
-          las demás son valores Y. Una celda vacía es un dato ausente, nunca
-          cero. Las líneas conservan huecos; la dispersión omite pares
-          incompletos.
-        </p>
-      )}
-      <DataGrid maxColumns={5} value={data.data} onChange={grid} />
+      <fieldset className="chart-types">
+        <legend>Tipo de gráfica</legend>
+        <div role="radiogroup" aria-label="Tipo de gráfica">
+          {CHART_KINDS.map(([type, label, icon]) => (
+            <button
+              key={type}
+              type="button"
+              role="radio"
+              aria-checked={data.chartType === type}
+              className="chart-type"
+              onClick={() => onChange(switchChart(data, type))}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d={icon} />
+              </svg>
+              {label}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <p className="chart-hint">{CHART_HINTS[chartGroup(data.chartType)]}</p>
+      <DataGrid
+        maxColumns={5}
+        value={data.data}
+        onChange={grid}
+        columnLabel={(j) => columnName(data, j)}
+      />
       <div className="academic-fields">
         {(
           [
             ["title", "Título de gráfica"],
             ["caption", "Pie de gráfica"],
-            ["xLabel", "Nombre del eje X"],
-            ["yLabel", "Nombre del eje Y"],
+            ...(isPieChart(data.chartType)
+              ? []
+              : ([
+                  ["xLabel", "Nombre del eje X"],
+                  ["yLabel", "Nombre del eje Y"],
+                ] as const)),
           ] as const
         ).map(([k, label]) => (
           <label className="field" key={k}>
@@ -283,7 +276,7 @@ function ChartFields({
             </label>
           ))}
         </div>
-        <div className="academic-fields">
+        <div className="academic-fields" hidden={isPieChart(data.chartType)}>
           {(["xScale", "yScale"] as const).map((k) => (
             <label className="field" key={k}>
               Escala {k === "xScale" ? "X" : "Y"}
@@ -308,9 +301,14 @@ function ChartFields({
           Mostrar leyenda
         </label>
         <div className="academic-fields">
-          {data.colors.map((c, i) => (
+          {data.colors.map((c, i) =>
+            // Las columnas «±» y las que el quesito no usa no tienen color propio.
+            (isErrorChart(data.chartType) && i % 2 === 1) ||
+            (isPieChart(data.chartType) && i > 0) ? null : (
             <label className="field" key={i}>
-              Color serie {i + 1}
+              {isPieChart(data.chartType)
+                ? "Color del primer sector"
+                : `Color de ${data.data[0]![i + 1] || `la serie ${i + 1}`}`}
               <input
                 aria-label={`Color serie ${i + 1}`}
                 type="color"
@@ -325,11 +323,154 @@ function ChartFields({
                 }
               />
             </label>
-          ))}
+            ),
+          )}
         </div>
       </details>
     </>
   );
+}
+const PALETTE = ["#233f66", "#74283e", "#286155", "#613f83", "#b8860b"];
+/** Tipos con su dibujo: líneas, áreas, barras, puntos, sectores y error. */
+const CHART_KINDS: [ChartData["chartType"], string, string][] = [
+  ["line", "Líneas", "M3 17l5-6 4 3 6-8 3 3"],
+  ["area", "Área", "M3 19V14l5-5 4 3 6-6 3 2v11z"],
+  ["bar", "Barras", "M4 20V10h4v10M10 20V5h4v15M16 20v-7h4v7"],
+  ["barStacked", "Apiladas", "M5 20v-6h5v6M5 14V8h5v6M14 20v-9h5v9M14 11V5h5v6"],
+  ["barHorizontal", "Horizontales", "M4 5h10v4H4M4 10h16v4H4M4 15h7v4H4"],
+  ["scatter", "Dispersión", "M5 17h.01M8 12h.01M12 14h.01M15 8h.01M19 6h.01M10 9h.01"],
+  ["pie", "Quesito", "M12 3a9 9 0 1 0 9 9h-9zM14 3.2V10h6.8A9 9 0 0 0 14 3.2"],
+  ["doughnut", "Anillo", "M12 3a9 9 0 1 0 .01 0M12 8a4 4 0 1 0 .01 0"],
+  ["barError", "Barras con error", "M5 20v-8h4v8M15 20V9h4v11M7 12V8M5.5 8h3M17 9V4M15.5 4h3"],
+  ["lineError", "Líneas con error", "M4 16l7-7 8 4M4 13v6M11 6v6M19 10v6M3 13h2M3 19h2M10 6h2M10 12h2M18 10h2M18 16h2"],
+];
+type ChartGroup = "series" | "scatter" | "pie" | "error";
+const chartGroup = (t: ChartData["chartType"]): ChartGroup =>
+  isPieChart(t) ? "pie" : isErrorChart(t) ? "error" : t === "scatter" ? "scatter" : "series";
+const CHART_HINTS: Record<ChartGroup, string> = {
+  series:
+    "Primera columna: etiquetas del eje X (semanas, grupos…). Cada columna siguiente es una serie. Una celda vacía es un dato que falta, no un cero.",
+  scatter:
+    "Primera columna: el valor X de cada punto (número). Las siguientes: su valor Y. Las filas incompletas no se dibujan.",
+  pie:
+    "Cada fila es un sector: su nombre y su valor. Los porcentajes se calculan solos; solo se usa la primera columna de valores.",
+  error:
+    "Primera columna: etiquetas. Después, cada serie con su margen de error a la derecha (±). El margen se dibuja por encima y por debajo de cada valor.",
+};
+/** Datos de ejemplo de cada grupo, ficticios. */
+const SAMPLES: Record<ChartGroup, Partial<ChartData>> = {
+  series: {
+    title: "Ejemplo con datos ficticios",
+    xLabel: "Semana",
+    yLabel: "Horas de estudio",
+    decimal: ",",
+    data: [
+      ["Semana", "Grupo A", "Grupo B"],
+      ["1", "4", "3"],
+      ["2", "6", "5"],
+      ["3", "5", "7"],
+      ["4", "8", "6"],
+    ],
+  },
+  scatter: {
+    title: "Relación ficticia entre estudio y nota",
+    xLabel: "Horas de estudio",
+    yLabel: "Nota",
+    decimal: ",",
+    data: [
+      ["Horas", "Nota"],
+      ["1", "5"],
+      ["2", "5,5"],
+      ["3", "6,5"],
+      ["4", "7"],
+      ["5", "8,2"],
+    ],
+  },
+  pie: {
+    title: "Reparto ficticio del tiempo de estudio",
+    xLabel: "",
+    yLabel: "",
+    decimal: ",",
+    data: [
+      ["Actividad", "Horas"],
+      ["Lectura", "8"],
+      ["Ejercicios", "6"],
+      ["Repaso", "4"],
+      ["Descanso", "2"],
+    ],
+  },
+  error: {
+    title: "Medidas ficticias con margen de error",
+    xLabel: "Ensayo",
+    yLabel: "Tiempo",
+    decimal: ",",
+    data: [
+      ["Ensayo", "Grupo A", "± A", "Grupo B", "± B"],
+      ["1", "4", "0,5", "3", "0,4"],
+      ["2", "6", "0,8", "5", "0,6"],
+      ["3", "5", "0,4", "7", "1"],
+    ],
+  },
+};
+const colorsFor = (rows: string[][], previous: string[] = [], error = false) =>
+  rows[0]!
+    .slice(1)
+    .map(
+      (_, i) =>
+        previous[i] ??
+        // Con error, las columnas «±» no se pintan: el color sigue a la serie.
+        (error
+          ? i % 2
+            ? "#9ca3af"
+            : PALETTE[(i / 2) % PALETTE.length]!
+          : PALETTE[i % PALETTE.length]!),
+    );
+const sameData = (a: string[][], b: string[][] | undefined) =>
+  JSON.stringify(a) === JSON.stringify(b);
+/**
+ * Cambia de tipo adaptando los datos: si aún son los de ejemplo se ponen los
+ * del nuevo tipo; con barras de error se añaden o quitan las columnas «±».
+ */
+function switchChart(data: ChartData, type: ChartData["chartType"]): ChartData {
+  const from = chartGroup(data.chartType),
+    to = chartGroup(type);
+  let next: ChartData = {
+    ...data,
+    chartType: type,
+    xScale: type === "scatter" ? data.xScale : "value",
+  };
+  if (from === to) return next;
+  if (Object.values(SAMPLES).some((sample) => sameData(data.data, sample.data))) {
+    const sample = SAMPLES[to];
+    next = { ...next, ...sample, data: sample.data!.map((r) => [...r]) };
+    return { ...next, colors: colorsFor(next.data, [], to === "error") };
+  }
+  if (to === "error") {
+    // Cada serie con su columna «±» vacía, hasta el máximo de cinco columnas.
+    const series = data.data[0]!.slice(1, 3);
+    const rows = data.data.map((row, r) => [
+      row[0]!,
+      ...series.flatMap((_, i) => [
+        row[i + 1] ?? "",
+        r === 0 ? `± ${row[i + 1] || `Serie ${i + 1}`}` : "",
+      ]),
+    ]);
+    return { ...next, data: rows, colors: colorsFor(rows, [], true) };
+  }
+  if (from === "error") {
+    const rows = data.data.map((row) => row.filter((_, i) => i === 0 || i % 2 === 1));
+    return { ...next, data: rows, colors: colorsFor(rows, data.colors.filter((_, i) => i % 2 === 0)) };
+  }
+  return next;
+}
+/** Nombre de cada columna de la tabla de datos según el tipo. */
+function columnName(data: ChartData, j: number): string {
+  const group = chartGroup(data.chartType);
+  if (j === 0)
+    return group === "pie" ? "Sector" : group === "scatter" ? "X (número)" : "Etiquetas (eje X)";
+  if (group === "pie") return j === 1 ? "Valor" : `No se usa`;
+  if (group === "error") return j % 2 === 1 ? `Serie ${(j + 1) / 2}` : `± error ${j / 2}`;
+  return `Serie ${j}`;
 }
 /** Datos ficticios para que una gráfica nueva se vea desde el principio. */
 function sampleChart(): ChartData {

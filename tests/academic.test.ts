@@ -285,3 +285,27 @@ test("Los símbolos que falten en la fuente del PDF usan la de respaldo", async 
     { text: "R", font: "D" },
   ]);
 });
+test("Las gráficas con barras de error emparejan cada serie con su margen", () => {
+  const chart = {
+    ...demoChart(),
+    chartType: "barError" as const,
+    decimal: "," as const,
+    data: [
+      ["Ensayo", "A", "± A"],
+      ["1", "4", "0,5"],
+      ["2", "6", ""],
+    ],
+    colors: ["#233f66", "#9ca3af"],
+  };
+  const { series } = chartNumbers(chart);
+  assert.deepEqual(series, [{ name: "A", values: [4, 6], errors: [0.5, null] }]);
+  assert.match(academicHtml(chart), /<svg/);
+  assert.throws(
+    () => chartNumbers({ ...chart, data: chart.data.map((r) => r.slice(0, 2)), colors: ["#233f66"] }),
+    /margen de error/,
+  );
+  assert.throws(
+    () => chartNumbers({ ...chart, data: [chart.data[0]!, ["1", "4", "-1"]] }),
+    /positivos/,
+  );
+});

@@ -36,7 +36,9 @@ export interface ChartData {
     | "barHorizontal"
     | "scatter"
     | "pie"
-    | "doughnut";
+    | "doughnut"
+    | "barError"
+    | "lineError";
   title: string;
   caption: string;
   xLabel: string;
@@ -60,7 +62,12 @@ export const CHART_TYPES = [
   "scatter",
   "pie",
   "doughnut",
+  "barError",
+  "lineError",
 ] as const;
+/** Con barras de error: cada serie va seguida de su columna «± error». */
+export const isErrorChart = (type: ChartData["chartType"]) =>
+  type === "barError" || type === "lineError";
 /** Quesito y anillo usan la primera serie y no tienen ejes. */
 export const isPieChart = (type: ChartData["chartType"]) =>
   type === "pie" || type === "doughnut";
@@ -112,7 +119,12 @@ function num(v: unknown, min: number, max: number): number {
 }
 export function chartNumbers(d: ChartData): {
   labels: string[];
-  series: { name: string; values: (number | null)[] }[];
+  series: {
+    name: string;
+    values: (number | null)[];
+    /** Margen de error (±) de cada valor, en las gráficas con error. */
+    errors?: (number | null)[];
+  }[];
   x: (number | null)[];
 } {
   const pattern =
@@ -158,6 +170,20 @@ export function chartNumbers(d: ChartData): {
     throw Error(
       "La escala logarítmica X necesita una dispersión con valores positivos.",
     );
+  if (isErrorChart(d.chartType)) {
+    if (series.length % 2)
+      throw Error(
+        "En una gráfica con barras de error, cada serie necesita a su derecha una columna con su margen de error (±).",
+      );
+    const paired = [];
+    for (let i = 0; i < series.length; i += 2) {
+      const errors = series[i + 1]!.values;
+      if (errors.some((e) => e !== null && e < 0))
+        throw Error("Los márgenes de error deben ser positivos o cero.");
+      paired.push({ ...series[i]!, errors });
+    }
+    return { labels, series: paired, x };
+  }
   if (isPieChart(d.chartType)) {
     const values = series[0]!.values;
     if (values.some((n) => n !== null && n < 0))

@@ -1,6 +1,12 @@
 import katex from "katex";
 import { init, use } from "echarts/core";
-import { LineChart, BarChart, ScatterChart, PieChart } from "echarts/charts";
+import {
+  LineChart,
+  BarChart,
+  ScatterChart,
+  PieChart,
+  CustomChart,
+} from "echarts/charts";
 import {
   GridComponent,
   TitleComponent,
@@ -9,6 +15,7 @@ import {
 import { SVGRenderer } from "echarts/renderers";
 import {
   chartNumbers,
+  isErrorChart,
   isPieChart,
   validateAcademic,
   type AcademicData,
@@ -19,6 +26,7 @@ use([
   BarChart,
   ScatterChart,
   PieChart,
+  CustomChart,
   GridComponent,
   TitleComponent,
   LegendComponent,
@@ -118,10 +126,64 @@ function pieOption(
     ],
   };
 }
+/** Bigotes de error: línea vertical de valor−error a valor+error con topes. */
+function errorSeries(
+  values: (number | null)[],
+  errors: (number | null)[],
+  color: string,
+  index: number,
+  count: number,
+  bars: boolean,
+) {
+  return {
+    type: "custom",
+    silent: true,
+    z: 3,
+    // El eje Y abarca también los extremos del error.
+    encode: { x: 0, y: [1, 2] },
+    data: values.flatMap((v, i) =>
+      v === null || errors[i] === null ? [] : [[i, v - errors[i]!, v + errors[i]!]],
+    ),
+    renderItem: (
+      _params: unknown,
+      api: {
+        value: (dim: number) => number;
+        coord: (point: [number, number]) => [number, number];
+        size: (value: [number, number]) => [number, number];
+      },
+    ) => {
+      const x = api.value(0);
+      const low = api.coord([x, api.value(1)]);
+      const high = api.coord([x, api.value(2)]);
+      // Con barras agrupadas, el bigote va en el centro de su barra.
+      const band = api.size([1, 0])[0];
+      const offset = bars && count > 1 ? (band * 0.8 * (index + 0.5)) / count - band * 0.4 : 0;
+      const cx = low[0] + offset,
+        cap = Math.min(8, band * 0.12);
+      const line = (x1: number, y1: number, x2: number, y2: number) => ({
+        type: "line",
+        shape: { x1, y1, x2, y2 },
+        style: { stroke: bars ? "#1f2937" : color, lineWidth: 1.2 },
+      });
+      return {
+        type: "group",
+        children: [
+          line(cx, low[1], cx, high[1]),
+          line(cx - cap, low[1], cx + cap, low[1]),
+          line(cx - cap, high[1], cx + cap, high[1]),
+        ],
+      };
+    },
+  };
+}
 function axesOption(
   d: ChartData,
   labels: string[],
-  series: { name: string; values: (number | null)[] }[],
+  series: {
+    name: string;
+    values: (number | null)[];
+    errors?: (number | null)[];
+  }[],
   x: (number | null)[],
   axis: (label: string, unit: string) => string,
 ): Record<string, unknown> {
@@ -144,11 +206,28 @@ function axesOption(
     axisLabel: { hideOverlap: true },
   };
   const type =
-    d.chartType === "area"
+    d.chartType === "area" || d.chartType === "lineError"
       ? "line"
-      : d.chartType === "barStacked" || horizontal
+      : d.chartType === "barStacked" ||
+          horizontal ||
+          d.chartType === "barError"
         ? "bar"
         : d.chartType;
+  const whiskers = isErrorChart(d.chartType)
+    ? series.map((s, i) =>
+        errorSeries(
+          s.values,
+          s.errors ?? [],
+          d.colors[i * 2] ?? "#233f66",
+          i,
+          series.length,
+          d.chartType === "barError",
+        ),
+      )
+    : [];
+  // En las de error, el color de cada serie es el de su columna de valores.
+  const color = (i: number) =>
+    isErrorChart(d.chartType) ? d.colors[i * 2] : d.colors[i];
   return {
     grid: {
       left: horizontal ? 100 : 85,
@@ -160,7 +239,8 @@ function axesOption(
     },
     xAxis: horizontal ? value : category,
     yAxis: horizontal ? { ...category, inverse: true } : value,
-    series: series.map((s, i) => ({
+    series: [
+      ...series.map((s, i) => ({
       name: s.name,
       type,
       data: scatter
@@ -173,10 +253,12 @@ function axesOption(
       connectNulls: false,
       showSymbol: true,
       symbolSize: 6,
-      itemStyle: { color: d.colors[i] },
-      lineStyle: { color: d.colors[i] },
+      itemStyle: { color: color(i) },
+      lineStyle: { color: color(i) },
       label: { show: false },
     })),
+      ...whiskers,
+    ],
   };
 }
 export function academicHtml(input: AcademicData, prefix = ""): string {

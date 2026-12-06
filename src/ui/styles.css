@@ -2791,32 +2791,41 @@ summary::-webkit-details-marker {
   margin: 0 0 4px;
   font-size: 13px;
 }
-/* Importación más compacta: separador y encabezado comparten fila. */
-.data-import {
+/* Importación plegada; al abrirla, separador y encabezado comparten fila. */
+.data-import > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue-ink);
+}
+.data-import[open] > summary {
+  margin-bottom: 10px;
+}
+.data-import-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px 12px;
   align-items: end;
 }
-.data-import > * {
+.data-import-body > * {
   grid-column: 1 / -1;
   margin-top: 0;
   margin-bottom: 0;
 }
-.data-import > .field:has(select),
-.data-import > .check-field {
+.data-import-body > .field:has(select),
+.data-import-body > .check-field {
   grid-column: auto;
 }
-.data-import > .check-field {
+.data-import-body > .check-field {
   min-height: 40px;
 }
-.data-import > .check-field input {
+.data-import-body > .check-field input {
   flex-shrink: 0;
 }
-.data-import > p {
+.data-import-body > p {
   font-size: 12px;
 }
-.data-import > .button {
+.data-import-body > .button {
   justify-self: start;
 }
 .preview-stale {
@@ -3481,4 +3490,60 @@ summary::-webkit-details-marker {
   color: #fff;
   padding: 1px 6px;
   border-radius: 4px;
+}
+
+/* Selector visual del tipo de gráfica. */
+.chart-types {
+  border: 0;
+  padding: 0;
+  margin: 12px 0 6px;
+}
+.chart-types legend {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.chart-types [role="radiogroup"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+.chart-type {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--ink-secondary);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+.chart-type svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chart-type:hover {
+  border-color: var(--blue-ink);
+  color: var(--blue-ink);
+}
+.chart-type[aria-checked="true"] {
+  border-color: var(--blue-ink);
+  background: var(--blue-wash);
+  color: var(--blue-ink);
+  font-weight: 600;
+}
+.chart-hint {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  background: var(--desk);
+  border-radius: 6px;
 }
