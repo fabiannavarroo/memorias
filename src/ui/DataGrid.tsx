@@ -10,9 +10,9 @@ export function DataImport({
     [header, setHeader] = useState(true),
     [preview, setPreview] = useState<string[][] | null>(null),
     [error, setError] = useState("");
-  function prepare() {
+  function prepare(text = source, sep = separator) {
     try {
-      setPreview(parseDelimited(source, separator));
+      setPreview(parseDelimited(text, sep));
       setError("");
     } catch (e) {
       setPreview(null);
@@ -22,11 +22,11 @@ export function DataImport({
     }
   }
   return (
-    <details className="data-import">
-      <summary>Importar CSV o pegar desde Excel</summary>
+    <section className="data-import" aria-labelledby="data-import-title">
+      <h3 id="data-import-title">Pegar desde Excel o importar CSV</h3>
       <p>
-        Los datos se importan como texto, sin ejecutar fórmulas. Revisa las
-        columnas antes de sustituir la cuadrícula.
+        Pega las celdas copiadas o elige un archivo. Los datos se importan como
+        texto, sin ejecutar fórmulas, y puedes revisarlos antes de usarlos.
       </p>
       <label className="field">
         Archivo CSV o TSV
@@ -38,13 +38,19 @@ export function DataImport({
             if (!file) return;
             try {
               if (file.size > 400_000) throw Error("El archivo supera 400 kB.");
-              setSource(
-                new TextDecoder("utf-8", { fatal: true }).decode(
-                  await file.arrayBuffer(),
-                ),
+              const text = new TextDecoder("utf-8", { fatal: true }).decode(
+                await file.arrayBuffer(),
               );
-              setPreview(null);
-              setError("");
+              // Detecta el separador más probable de la primera línea.
+              const first = text.split("\n", 1)[0] ?? "";
+              const sep = first.includes("\t")
+                ? "\t"
+                : first.split(";").length >= first.split(",").length
+                  ? ";"
+                  : ",";
+              setSource(text);
+              setSeparator(sep);
+              prepare(text, sep);
             } catch (err) {
               setError(
                 err instanceof Error
@@ -62,10 +68,19 @@ export function DataImport({
           aria-label="Datos pegados"
           value={source}
           maxLength={400000}
-          rows={5}
+          rows={3}
           onChange={(e) => {
             setSource(e.target.value);
             setPreview(null);
+          }}
+          onPaste={(e) => {
+            // Excel copia con tabuladores: se prepara la vista al momento.
+            const text = e.clipboardData.getData("text/plain");
+            if (!text.includes("\t")) return;
+            e.preventDefault();
+            setSource(text);
+            setSeparator("\t");
+            prepare(text, "\t");
           }}
           placeholder="Pega aquí las celdas copiadas de Excel"
         />
@@ -93,7 +108,11 @@ export function DataImport({
         />
         Primera fila como encabezado
       </label>
-      <button type="button" className="button secondary" onClick={prepare}>
+      <button
+        type="button"
+        className="button secondary"
+        onClick={() => prepare()}
+      >
         Preparar vista previa
       </button>
       {error ? (
@@ -130,7 +149,7 @@ export function DataImport({
           </button>
         </div>
       ) : null}
-    </details>
+    </section>
   );
 }
 export function DataGrid({

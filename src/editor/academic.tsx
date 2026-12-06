@@ -9,6 +9,7 @@ import { useMemo, useContext } from "react";
 import { KIND_LABELS, type AcademicData } from "../academic/data.js";
 import { academicHtml } from "../academic/render.js";
 import ImageView from "./image-view.js";
+import TableView from "./table-view.js";
 type Options = {
   onEdit: (pos: number, data: AcademicData, id: string | null) => void;
 };
@@ -52,6 +53,25 @@ function AcademicView(props: NodeViewProps) {
         props.node.attrs.id as string | null,
       );
   };
+  if (data.kind === "table" && !inline)
+    return (
+      <NodeViewWrapper
+        as="div"
+        className={`academic-node block-node table-node ${props.selected ? "is-selected" : ""}`}
+        contentEditable={false}
+        data-academic-kind="table"
+      >
+        <TableView
+          props={props}
+          data={data}
+          prefix={prefix}
+          canMoveUp={index > 0}
+          canMoveDown={!!resolved && index < resolved.parent.childCount - 1}
+          onMove={move}
+          onEdit={edit}
+        />
+      </NodeViewWrapper>
+    );
   if (data.kind === "image" && !inline)
     return (
       <NodeViewWrapper

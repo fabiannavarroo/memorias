@@ -1,5 +1,5 @@
 import FormulaFields from "./FormulaFields.js";
-import { useState, useMemo, type FormEvent } from "react";
+import { useState, useMemo, useRef, type FormEvent } from "react";
 import type { RichNode } from "../domain/project.js";
 import {
   KIND_LABELS,
@@ -35,6 +35,17 @@ function TableFields({
     });
   return (
     <>
+      <DataImport
+        onImport={(v, header) =>
+          onChange({
+            ...data,
+            cells: v,
+            header,
+            widths: equalWidths(v[0]!.length),
+            aligns: v[0]!.map(() => "left"),
+          })
+        }
+      />
       <label className="field">
         Título de tabla
         <input
@@ -59,17 +70,6 @@ function TableFields({
         />
         Repetir primera fila como encabezado en cada página
       </label>
-      <DataImport
-        onImport={(v, header) =>
-          onChange({
-            ...data,
-            cells: v,
-            header,
-            widths: equalWidths(v[0]!.length),
-            aligns: v[0]!.map(() => "left"),
-          })
-        }
-      />
       <DataGrid value={data.cells} onChange={cells} />
       <details>
         <summary>Anchos y alineación de columnas</summary>
@@ -147,44 +147,13 @@ function ChartFields({
     });
   return (
     <>
-      <div className="academic-fields">
-        <label className="field">
-          Tipo de gráfica
-          <select
-            aria-label="Tipo de gráfica"
-            value={data.chartType}
-            onChange={(e) =>
-              onChange({
-                ...data,
-                chartType: e.target.value as ChartData["chartType"],
-                xScale: "value",
-              })
-            }
-          >
-            <option value="line">Líneas</option>
-            <option value="bar">Barras</option>
-            <option value="scatter">Dispersión</option>
-          </select>
-        </label>
-        <label className="field">
-          Separador decimal
-          <select
-            aria-label="Separador decimal"
-            value={data.decimal}
-            onChange={(e) =>
-              onChange({ ...data, decimal: e.target.value as "." | "," })
-            }
-          >
-            <option value=".">Punto</option>
-            <option value=",">Coma</option>
-          </select>
-        </label>
-      </div>
-      <p>
-        La primera fila contiene nombres de series. La primera columna es X; las
-        demás son valores Y. Una celda vacía es un dato ausente, nunca cero. Las
-        líneas conservan huecos; la dispersión omite pares incompletos.
-      </p>
+      <DataImport
+        onImport={(v, header) =>
+          grid(
+            header ? v : [v[0]!.map((_, i) => (i ? `Serie ${i}` : "X")), ...v],
+          )
+        }
+      />
       {tables.length ? (
         <label className="field">
           Copiar datos de una tabla
@@ -215,23 +184,39 @@ function ChartFields({
           </select>
         </label>
       ) : null}
-      <DataImport
-        onImport={(v, header) =>
-          grid(
-            header ? v : [v[0]!.map((_, i) => (i ? `Serie ${i}` : "X")), ...v],
-          )
-        }
-      />
+      <div className="academic-fields">
+        <label className="field">
+          Tipo de gráfica
+          <select
+            aria-label="Tipo de gráfica"
+            value={data.chartType}
+            onChange={(e) =>
+              onChange({
+                ...data,
+                chartType: e.target.value as ChartData["chartType"],
+                xScale: "value",
+              })
+            }
+          >
+            <option value="line">Líneas</option>
+            <option value="bar">Barras</option>
+            <option value="scatter">Dispersión</option>
+          </select>
+        </label>
+      </div>
+      <p>
+        La primera fila contiene nombres de series. La primera columna es X; las
+        demás son valores Y. Una celda vacía es un dato ausente, nunca cero. Las
+        líneas conservan huecos; la dispersión omite pares incompletos.
+      </p>
       <DataGrid maxColumns={5} value={data.data} onChange={grid} />
       <div className="academic-fields">
         {(
           [
             ["title", "Título de gráfica"],
-            ["xLabel", "Nombre del eje X"],
-            ["xUnit", "Unidad del eje X"],
-            ["yLabel", "Nombre del eje Y"],
-            ["yUnit", "Unidad del eje Y"],
             ["caption", "Pie de gráfica"],
+            ["xLabel", "Nombre del eje X"],
+            ["yLabel", "Nombre del eje Y"],
           ] as const
         ).map(([k, label]) => (
           <label className="field" key={k}>
@@ -252,52 +237,104 @@ function ChartFields({
           </label>
         ))}
       </div>
-      <div className="academic-fields">
-        {(["xScale", "yScale"] as const).map((k) => (
-          <label className="field" key={k}>
-            Escala {k === "xScale" ? "X" : "Y"}
+      <details className="advanced-options">
+        <summary>Opciones avanzadas</summary>
+        <div className="academic-fields">
+          <label className="field">
+            Separador decimal
             <select
-              aria-label={`Escala ${k === "xScale" ? "X" : "Y"}`}
-              disabled={k === "xScale" && data.chartType !== "scatter"}
-              value={data[k]}
-              onChange={(e) => onChange({ ...data, [k]: e.target.value })}
+              aria-label="Separador decimal"
+              value={data.decimal}
+              onChange={(e) =>
+                onChange({ ...data, decimal: e.target.value as "." | "," })
+              }
             >
-              <option value="value">Lineal</option>
-              <option value="log">Logarítmica (valores positivos)</option>
+              <option value=".">Punto</option>
+              <option value=",">Coma</option>
             </select>
           </label>
-        ))}
-      </div>
-      <label className="check-field">
-        <input
-          type="checkbox"
-          checked={data.legend}
-          onChange={(e) => onChange({ ...data, legend: e.target.checked })}
-        />
-        Mostrar leyenda
-      </label>
-      <div className="academic-fields">
-        {data.colors.map((c, i) => (
-          <label className="field" key={i}>
-            Color serie {i + 1}
-            <input
-              aria-label={`Color serie ${i + 1}`}
-              type="color"
-              value={c}
-              onChange={(e) =>
-                onChange({
-                  ...data,
-                  colors: data.colors.map((v, j) =>
-                    j === i ? e.target.value : v,
-                  ),
-                })
-              }
-            />
-          </label>
-        ))}
-      </div>
+          {(
+            [
+              ["xUnit", "Unidad del eje X"],
+              ["yUnit", "Unidad del eje Y"],
+            ] as const
+          ).map(([k, label]) => (
+            <label className="field" key={k}>
+              {label}
+              <input
+                maxLength={30}
+                value={data[k]}
+                onChange={(e) => onChange({ ...data, [k]: e.target.value })}
+              />
+            </label>
+          ))}
+        </div>
+        <div className="academic-fields">
+          {(["xScale", "yScale"] as const).map((k) => (
+            <label className="field" key={k}>
+              Escala {k === "xScale" ? "X" : "Y"}
+              <select
+                aria-label={`Escala ${k === "xScale" ? "X" : "Y"}`}
+                disabled={k === "xScale" && data.chartType !== "scatter"}
+                value={data[k]}
+                onChange={(e) => onChange({ ...data, [k]: e.target.value })}
+              >
+                <option value="value">Lineal</option>
+                <option value="log">Logarítmica (valores positivos)</option>
+              </select>
+            </label>
+          ))}
+        </div>
+        <label className="check-field">
+          <input
+            type="checkbox"
+            checked={data.legend}
+            onChange={(e) => onChange({ ...data, legend: e.target.checked })}
+          />
+          Mostrar leyenda
+        </label>
+        <div className="academic-fields">
+          {data.colors.map((c, i) => (
+            <label className="field" key={i}>
+              Color serie {i + 1}
+              <input
+                aria-label={`Color serie ${i + 1}`}
+                type="color"
+                value={c}
+                onChange={(e) =>
+                  onChange({
+                    ...data,
+                    colors: data.colors.map((v, j) =>
+                      j === i ? e.target.value : v,
+                    ),
+                  })
+                }
+              />
+            </label>
+          ))}
+        </div>
+      </details>
     </>
   );
+}
+/** Datos ficticios para que una gráfica nueva se vea desde el principio. */
+function sampleChart(): ChartData {
+  const base = newAcademic("chart") as ChartData;
+  return {
+    ...base,
+    title: "Ejemplo con datos ficticios",
+    xLabel: "Semana",
+    yLabel: "Horas de estudio",
+    data: [
+      ["Semana", "Grupo A", "Grupo B"],
+      ["1", "4", "3"],
+      ["2", "6", "5"],
+      ["3", "5", "7"],
+      ["4", "8", "6"],
+    ],
+    colors: ["#233f66", "#74283e"],
+    legend: true,
+  };
 }
 export default function AcademicDialog({
   kind,
@@ -315,7 +352,13 @@ export default function AcademicDialog({
   onClose: () => void;
 }) {
   const [data, setData] = useState<AcademicData | null>(
-      () => initial ?? (kind === "image" ? null : newAcademic(kind)),
+      () =>
+        initial ??
+        (kind === "image"
+          ? null
+          : kind === "chart"
+            ? sampleChart()
+            : newAcademic(kind)),
     ),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(false),
@@ -335,6 +378,9 @@ export default function AcademicDialog({
       };
     }
   }, [data]);
+  // Mientras se corrige un dato se mantiene la última vista válida, atenuada.
+  const lastPreview = useRef("");
+  if (preview.html) lastPreview.current = preview.html;
   function submit(e: FormEvent) {
     e.preventDefault();
     try {
@@ -359,122 +405,134 @@ export default function AcademicDialog({
       onClose={onClose}
     >
       <form className="academic-dialog" onSubmit={submit}>
-        {kind === "image" ? (
-          <>
-            <label className="field">
-              Archivo de imagen
-              <input
-                type="file"
-                disabled={loading}
-                accept="image/png,image/jpeg,image/webp"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  setLoading(true);
-                  try {
-                    const image = await readLogo(file);
-                    setData((current) => ({
-                      kind: "image",
-                      image,
-                      alt: current?.kind === "image" ? current.alt : "",
-                      caption: current?.kind === "image" ? current.caption : "",
-                      widthPercent:
-                        current?.kind === "image" ? current.widthPercent : 75,
-                      align:
-                        current?.kind === "image" ? current.align : "center",
-                    }));
-                    setError("");
-                  } catch (err) {
-                    setError(
-                      err instanceof Error
-                        ? err.message
-                        : "No se ha podido cargar la imagen.",
-                    );
-                  } finally {
-                    setLoading(false);
-                  }
-                  e.target.value = "";
-                }}
-              />
-            </label>
-            <p>
-              PNG, JPEG o WebP local; hasta 5 MB. Se conserva la proporción y se
-              guarda una copia PNG de hasta 1.000 px y 1 MB con el documento.
-            </p>
-            {data?.kind === "image" ? (
-              <div className="academic-fields">
-                <label className="field">
-                  Texto alternativo
-                  <input
-                    maxLength={500}
-                    value={data.alt}
-                    onChange={(e) => setData({ ...data, alt: e.target.value })}
-                  />
-                </label>
-                <label className="field">
-                  Pie de imagen
-                  <input
-                    maxLength={500}
-                    value={data.caption}
-                    onChange={(e) =>
-                      setData({ ...data, caption: e.target.value })
+        <div className="academic-dialog-fields">
+          {kind === "image" ? (
+            <>
+              <label className="field">
+                Archivo de imagen
+                <input
+                  type="file"
+                  disabled={loading}
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setLoading(true);
+                    try {
+                      const image = await readLogo(file);
+                      setData((current) => ({
+                        kind: "image",
+                        image,
+                        alt: current?.kind === "image" ? current.alt : "",
+                        caption:
+                          current?.kind === "image" ? current.caption : "",
+                        widthPercent:
+                          current?.kind === "image" ? current.widthPercent : 75,
+                        align:
+                          current?.kind === "image" ? current.align : "center",
+                      }));
+                      setError("");
+                    } catch (err) {
+                      setError(
+                        err instanceof Error
+                          ? err.message
+                          : "No se ha podido cargar la imagen.",
+                      );
+                    } finally {
+                      setLoading(false);
                     }
-                  />
-                </label>
-                <label className="field">
-                  Ancho de imagen (%)
-                  <input
-                    type="number"
-                    min={10}
-                    max={100}
-                    value={data.widthPercent}
-                    onChange={(e) =>
-                      setData({ ...data, widthPercent: Number(e.target.value) })
-                    }
-                  />
-                </label>
-                <label className="field">
-                  Alineación de imagen
-                  <select
-                    aria-label="Alineación de imagen"
-                    value={data.align}
-                    onChange={(e) =>
-                      setData({
-                        ...data,
-                        align: e.target.value as ImageData["align"],
-                      })
-                    }
-                  >
-                    <option value="left">Izquierda</option>
-                    <option value="center">Centro</option>
-                    <option value="right">Derecha</option>
-                  </select>
-                </label>
-              </div>
-            ) : null}
-          </>
-        ) : data?.kind === "formula" ? (
-          <FormulaFields data={data} onChange={setData} />
-        ) : data?.kind === "table" ? (
-          <TableFields data={data} onChange={setData} />
-        ) : data?.kind === "chart" ? (
-          <ChartFields data={data} onChange={setData} tables={tables} />
-        ) : null}
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              <p>
+                PNG, JPEG o WebP local; hasta 5 MB. Se conserva la proporción y
+                se guarda una copia PNG de hasta 1.000 px y 1 MB con el
+                documento.
+              </p>
+              {data?.kind === "image" ? (
+                <div className="academic-fields">
+                  <label className="field">
+                    Texto alternativo
+                    <input
+                      maxLength={500}
+                      value={data.alt}
+                      onChange={(e) =>
+                        setData({ ...data, alt: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label className="field">
+                    Pie de imagen
+                    <input
+                      maxLength={500}
+                      value={data.caption}
+                      onChange={(e) =>
+                        setData({ ...data, caption: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label className="field">
+                    Ancho de imagen (%)
+                    <input
+                      type="number"
+                      min={10}
+                      max={100}
+                      value={data.widthPercent}
+                      onChange={(e) =>
+                        setData({
+                          ...data,
+                          widthPercent: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="field">
+                    Alineación de imagen
+                    <select
+                      aria-label="Alineación de imagen"
+                      value={data.align}
+                      onChange={(e) =>
+                        setData({
+                          ...data,
+                          align: e.target.value as ImageData["align"],
+                        })
+                      }
+                    >
+                      <option value="left">Izquierda</option>
+                      <option value="center">Centro</option>
+                      <option value="right">Derecha</option>
+                    </select>
+                  </label>
+                </div>
+              ) : null}
+            </>
+          ) : data?.kind === "formula" ? (
+            <FormulaFields data={data} onChange={setData} />
+          ) : data?.kind === "table" ? (
+            <TableFields data={data} onChange={setData} />
+          ) : data?.kind === "chart" ? (
+            <ChartFields data={data} onChange={setData} tables={tables} />
+          ) : null}
+        </div>
         <section
           className="academic-preview"
           aria-label="Vista previa del elemento"
         >
           <h3>Vista previa</h3>
-          {preview.html ? (
+          {preview.html || lastPreview.current ? (
             <div
-              className="document-body"
-              dangerouslySetInnerHTML={{ __html: preview.html }}
+              className={`document-body ${preview.html ? "" : "preview-stale"}`}
+              dangerouslySetInnerHTML={{
+                __html: preview.html || lastPreview.current,
+              }}
             />
-          ) : (
-            <p>
-              {preview.error || "Selecciona un archivo para ver la imagen."}
-            </p>
-          )}
+          ) : null}
+          {preview.error ? (
+            <p className="notice">{preview.error}</p>
+          ) : !preview.html ? (
+            <p>Selecciona un archivo para ver la imagen.</p>
+          ) : null}
         </section>
         {error ? (
           <p role="alert" className="notice error">
