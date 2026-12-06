@@ -4,6 +4,7 @@ import { getTemplate, getCover } from "../templates/catalog.js";
 import { plainText, type Project } from "../domain/project.js";
 import { downloadBackup } from "../transfer/backup.js";
 import { Icon } from "./Icons.js";
+import { closeMenuOnEscape } from "./menu.js";
 const changed = (date: string) =>
   new Intl.DateTimeFormat("es-ES", {
     day: "numeric",
@@ -68,8 +69,11 @@ export default function DocumentCard({
           <h3>{project.title}</h3>
           <p>{project.cover.institution || "Documento académico"}</p>
         </div>
-        <details className="card-menu">
-          <summary aria-label={`Opciones de ${project.title}`}>
+        <details className="card-menu" onKeyDown={closeMenuOnEscape}>
+          <summary
+            aria-label={`Opciones de ${project.title}`}
+            title="Más opciones"
+          >
             <Icon name="more" />
           </summary>
           <div
@@ -79,12 +83,7 @@ export default function DocumentCard({
                 e.currentTarget.closest("details")?.removeAttribute("open");
             }}
           >
-            {project.deletedAt ? (
-              <button disabled={busy} onClick={onRestore}>
-                <Icon name="restore" />
-                Recuperar documento
-              </button>
-            ) : (
+            {project.deletedAt ? null : (
               <>
                 <button onClick={onRename}>
                   <Icon name="settings" />
@@ -109,6 +108,16 @@ export default function DocumentCard({
           </div>
         </details>
       </div>
+      {project.deletedAt ? (
+        <button
+          className="button secondary card-restore"
+          disabled={busy}
+          onClick={onRestore}
+        >
+          <Icon name="restore" />
+          Restaurar
+        </button>
+      ) : null}
       <div className="card-design-label">
         {getTemplate(project.presentation.templateId).name}
         {project.presentation.style ? " · Personalizada" : ""} ·{" "}

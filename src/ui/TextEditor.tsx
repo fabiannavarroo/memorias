@@ -44,6 +44,7 @@ import { BlockIdentity, PageBreak } from "../editor/extensions.js";
 import { cleanPastedHtml } from "../editor/paste.js";
 import { Icon } from "./Icons.js";
 import { Modal } from "./Modal.js";
+import { closeMenuOnEscape } from "./menu.js";
 export interface OutlineItem {
   id: string;
   title: string;
@@ -675,8 +676,8 @@ export default function TextEditor({
           </select>
         </div>
         <div className="tool-group academic-insert">
-          <details className="more-tools">
-            <summary aria-label="Insertar elemento académico">Insertar</summary>
+          <details className="more-tools" onKeyDown={closeMenuOnEscape}>
+            <summary>Insertar</summary>
             <div className="menu-panel">
               {(["formula", "table", "image", "chart"] as const).map(
                 (kind, i) => (
@@ -727,8 +728,8 @@ export default function TextEditor({
           >
             <Icon name="link" />
           </button>
-          <details className="more-tools">
-            <summary aria-label="Más herramientas">
+          <details className="more-tools" onKeyDown={closeMenuOnEscape}>
+            <summary aria-label="Más herramientas" title="Más herramientas">
               <Icon name="more" />
             </summary>
             <div className="menu-panel">

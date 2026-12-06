@@ -1,4 +1,5 @@
 import type { Project } from "../domain/project.js";
+import { Icon } from "./Icons.js";
 const fields = [
   ["institution", "Universidad o institución", 180],
   ["school", "Facultad o escuela", 180],
@@ -15,14 +16,25 @@ const fields = [
 export default function CoverPanel({
   project,
   onChange,
+  onClose,
 }: {
   project: Project;
   onChange: (project: Project) => void;
+  onClose: () => void;
 }) {
   return (
     <aside className="cover-panel" aria-label="Datos de portada">
       <div className="panel-heading">
-        <span className="eyebrow">EL DOCUMENTO</span>
+        <div className="panel-title-row">
+          <span className="eyebrow">EL DOCUMENTO</span>
+          <button
+            className="icon-button"
+            aria-label="Cerrar datos de portada"
+            onClick={onClose}
+          >
+            <Icon name="close" size={16} />
+          </button>
+        </div>
         <h2>Datos de portada</h2>
         <p>Se incluirán en la primera página del PDF.</p>
       </div>

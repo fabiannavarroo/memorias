@@ -1,4 +1,4 @@
-import PagesNotice from "./PagesNotice.js";
+import StorageInfo from "./PagesNotice.js";
 import { assertLogoDecodes } from "../transfer/logo.js";
 import {
   DEFAULT_PRESENTATION,
@@ -20,6 +20,12 @@ import { importBackup } from "../transfer/backup.js";
 import { Icon } from "./Icons.js";
 import DocumentDialog, { type LibraryDialog } from "./DocumentDialog.js";
 import DocumentCard from "./DocumentCard.js";
+/** Compara sin distinguir mayúsculas ni tildes. */
+const normalize = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLocaleLowerCase("es");
 export default function Dashboard({
   trash,
   onOpen,
@@ -158,11 +164,12 @@ export default function Dashboard({
   }
   const active = projects.filter((p) => !p.deletedAt);
   const deleted = projects.filter((p) => p.deletedAt);
+  const needle = normalize(query);
   const visible = (trash ? deleted : active)
     .filter((p) =>
-      `${p.title} ${p.cover.institution} ${p.cover.author}`
-        .toLocaleLowerCase("es")
-        .includes(query.toLocaleLowerCase("es")),
+      normalize(`${p.title} ${p.cover.institution} ${p.cover.author}`).includes(
+        needle,
+      ),
     )
     .sort((a, b) =>
       sort === "name"
@@ -190,7 +197,6 @@ export default function Dashboard({
         <span className="eyebrow sidebar-label">BIBLIOTECA</span>
         <nav aria-label="Biblioteca">
           <button
-            aria-label="Mis documentos"
             className={`nav-item ${!trash ? "selected" : ""}`}
             onClick={() => void onView(false)}
           >
@@ -199,7 +205,6 @@ export default function Dashboard({
             <span className="count">{active.length}</span>
           </button>
           <button
-            aria-label="Papelera"
             className={`nav-item ${trash ? "selected" : ""}`}
             onClick={() => void onView(true)}
           >
@@ -208,17 +213,20 @@ export default function Dashboard({
             <span className="count">{deleted.length}</span>
           </button>
         </nav>
-        <div className="local-note">
-          <Icon name="shield" size={21} />
-          <strong>Solo en tu dispositivo</strong>
-          <p>
-            Tus documentos se guardan en este navegador. Descarga copias para
-            conservarlos también fuera de él.
-          </p>
-          {typeof navigator.storage?.persist === "function" ? (
-            <button
-              className="text-button"
-              onClick={() =>
+        <div className="sidebar-foot">Hecho para concentrarte.</div>
+      </aside>
+      <main className="library-main">
+        <header className="library-top">
+          <span className="breadcrumb">
+            Mi espacio <span>/</span> {trash ? "Papelera" : "Documentos"}
+          </span>
+          <div className="library-top-info">
+            <span className="local-badge">
+              <span />
+              Almacenamiento local
+            </span>
+            <StorageInfo
+              onPersist={() =>
                 void action(async () => {
                   const persisted = await navigator.storage.persist();
                   setMessage(
@@ -228,23 +236,8 @@ export default function Dashboard({
                   );
                 })
               }
-            >
-              Proteger almacenamiento
-            </button>
-          ) : null}
-        </div>
-        <div className="sidebar-foot">Hecho para concentrarte.</div>
-      </aside>
-      <main className="library-main">
-        <PagesNotice />
-        <header className="library-top">
-          <span className="breadcrumb">
-            Mi espacio <span>/</span> {trash ? "Papelera" : "Documentos"}
-          </span>
-          <span className="local-badge">
-            <span />
-            Almacenamiento local
-          </span>
+            />
+          </div>
         </header>
         <div className="library-content">
           <div className="library-title">
@@ -362,6 +355,14 @@ export default function Dashboard({
                     ? "Los documentos que elimines aparecerán aquí para que puedas recuperarlos."
                     : "Crea un documento y empieza a escribir. Guardaremos tus cambios mientras avanzas."}
               </p>
+              {query ? (
+                <button
+                  className="button secondary"
+                  onClick={() => setQuery("")}
+                >
+                  Limpiar búsqueda
+                </button>
+              ) : null}
               {!query && !trash ? (
                 <button className="button primary" onClick={create}>
                   <Icon name="plus" />

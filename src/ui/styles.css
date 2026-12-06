@@ -2428,33 +2428,75 @@ summary::-webkit-details-marker {
   }
 }
 
-.pages-notice {
-  background: var(--blue-wash);
-  border-bottom: 1px solid var(--rule);
-  padding: 12px 24px;
-  flex-shrink: 0;
+.library-top-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.storage-info {
+  position: relative;
+}
+.storage-info summary {
+  list-style: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+  color: var(--ink-secondary);
+  font-size: 18px;
+}
+.storage-info summary:hover {
+  background: var(--paper-inset);
+}
+.storage-info-panel {
+  width: min(340px, 86vw);
+  padding: 14px 16px;
   font-size: 13px;
   line-height: 1.5;
+  color: var(--ink);
 }
-.pages-notice p {
-  margin: 0 0 5px;
+.storage-info-panel p {
+  margin: 8px 0 0;
 }
-.pages-notice div {
+.storage-info-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
-}
-.pages-notice a {
+  gap: 6px 16px;
   font-weight: 600;
+}
+.save-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.outline-cover.active {
+  color: var(--ink);
+  font-weight: 600;
+}
+@media (min-width: 801px) {
+  .subbar-cover {
+    display: none;
+  }
+}
+.card-restore {
+  margin: 0 10px 8px;
+}
+.required-mark {
+  color: var(--danger);
+  margin-left: 3px;
+}
+.bibliography-form .grid-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+  z-index: 1;
 }
 .pdf-local-steps {
   font-size: 14px;
   line-height: 1.8;
   padding-left: 24px;
-}
-@media (max-width: 600px) {
-  .pages-notice {
-    padding: 10px 16px;
-    font-size: 12px;
-  }
 }

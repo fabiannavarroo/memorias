@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   validateEntry,
   type BibliographicEntry,
@@ -31,6 +31,11 @@ export default function ScholarlyPanel({
 }) {
   const [entry, setEntry] = useState<BibliographicEntry | null>(null),
     [error, setError] = useState("");
+  const firstField = useRef<HTMLInputElement>(null);
+  const entryId = entry?.id;
+  useEffect(() => {
+    if (entryId) firstField.current?.focus();
+  }, [entryId]);
   const patch = (changes: Partial<ScholarlySettings>) =>
     onChange({ ...value, ...changes });
   function move(index: number, direction: number) {
@@ -107,6 +112,10 @@ export default function ScholarlyPanel({
               }
             }}
           >
+            <p className="field-note">
+              Los campos marcados con <span aria-hidden="true">*</span> son
+              obligatorios.
+            </p>
             {(
               [
                 ["author", "Autor o autores", 200],
@@ -116,11 +125,20 @@ export default function ScholarlyPanel({
                 ["url", "URL", 2048],
                 ["doi", "DOI", 200],
               ] as const
-            ).map(([key, label, max]) => (
+            ).map(([key, label, max], index) => (
               <label className="field compact" key={key}>
-                {label}
+                <span>
+                  {label}
+                  {key === "title" ? (
+                    <span className="required-mark" aria-hidden="true">
+                      *
+                    </span>
+                  ) : null}
+                </span>
                 <input
+                  ref={index === 0 ? firstField : undefined}
                   required={key === "title"}
+                  aria-required={key === "title" ? true : undefined}
                   type="text"
                   maxLength={max}
                   value={entry[key]}

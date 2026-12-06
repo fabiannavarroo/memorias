@@ -1,4 +1,4 @@
-import PagesNotice from "./PagesNotice.js";
+import StorageInfo, { savedLabel } from "./PagesNotice.js";
 import ScholarlyPanel from "./ScholarlyPanel.js";
 import { referenceContext } from "../scholarly/model.js";
 import { ensureBlockIds } from "../editor/references.js";
@@ -150,7 +150,6 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
       data-orientation={resolveStyle(project.presentation).orientation}
       style={styleVariables(project.presentation) as CSSProperties}
     >
-      <PagesNotice />
       <header className="workspace-header">
         <button
           className="button back-button"
@@ -179,29 +178,34 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
                 session.update({ ...session.current, title: e.target.value });
             }}
           />
-          <span className={`save-state ${save.status}`} role="status">
-            {save.status === "saved" ? (
-              <>
-                <Icon name="check" size={13} />
-                Guardado en este dispositivo
-              </>
-            ) : save.status === "saving" ? (
-              "Guardando cambios…"
-            ) : (
-              "No se ha podido guardar"
-            )}
-          </span>
+          <div className="save-row">
+            <span className={`save-state ${save.status}`} role="status">
+              {save.status === "saved" ? (
+                <>
+                  <Icon name="check" size={13} />
+                  {savedLabel}
+                </>
+              ) : save.status === "saving" ? (
+                "Guardando…"
+              ) : (
+                "No se pudo guardar"
+              )}
+            </span>
+            <StorageInfo />
+          </div>
         </div>
         <div className="workspace-actions">
           <button
             className="button secondary copy-button"
+            aria-label="Guardar copia"
             onClick={() => downloadBackup(session.current)}
           >
-            <Icon name="download" />
+            <Icon name="save" />
             <span>Guardar copia</span>
           </button>
           <button
             className="button secondary preview-button"
+            aria-label="Vista previa"
             disabled={pdfBusy}
             onClick={() => void pdf(true)}
           >
@@ -256,9 +260,10 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
           <span className="eyebrow">ESTRUCTURA</span>
           <h2>Tu documento</h2>
           <button
-            className="outline-cover"
+            className={`outline-cover ${showCover ? "active" : ""}`}
+            aria-expanded={showCover}
             onClick={() => {
-              setShowCover(true);
+              setShowCover((v) => !v);
               setShowDesign(false);
               setShowStyle(false);
               setShowScholarly(false);
@@ -329,7 +334,6 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
             <div className="document-design-actions">
               <button
                 className={`text-button ${showScholarly ? "active" : ""}`}
-                aria-label="Bibliografía e índice"
                 aria-expanded={showScholarly}
                 onClick={() => {
                   if (editor) ensureBlockIds(editor);
@@ -344,7 +348,6 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
               </button>
               <button
                 className={`text-button ${showStyle ? "active" : ""}`}
-                aria-label="Personalizar estilos"
                 aria-expanded={showStyle}
                 onClick={() => {
                   setShowStyle((v) => !v);
@@ -353,12 +356,11 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
                   setShowCover(false);
                 }}
               >
-                <Icon name="settings" size={16} />
+                <Icon name="palette" size={16} />
                 Personalizar
               </button>
               <button
                 className={`text-button ${showDesign ? "active" : ""}`}
-                aria-label="Cambiar universidad y diseño"
                 aria-expanded={showDesign}
                 onClick={() => {
                   setShowDesign((v) => !v);
@@ -367,12 +369,11 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
                   setShowCover(false);
                 }}
               >
-                <Icon name="book" size={16} />
+                <Icon name="university" size={16} />
                 <span>Universidad y diseño</span>
               </button>
               <button
-                className={`text-button ${showCover ? "active" : ""}`}
-                aria-label="Editar datos de portada"
+                className={`text-button subbar-cover ${showCover ? "active" : ""}`}
                 aria-expanded={showCover}
                 onClick={() => {
                   setShowCover((v) => !v);
@@ -381,7 +382,7 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
                   setShowScholarly(false);
                 }}
               >
-                <Icon name="settings" size={16} />
+                <Icon name="documents" size={16} />
                 Portada
               </button>
             </div>
@@ -461,6 +462,7 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
           <CoverPanel
             project={project}
             onChange={(next) => session.update(next)}
+            onClose={() => setShowCover(false)}
           />
         ) : null}
       </div>

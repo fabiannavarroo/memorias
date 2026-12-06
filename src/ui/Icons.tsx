@@ -20,6 +20,10 @@ const paths = {
   list: "M9 6h12 M9 12h12 M9 18h12 M3 6h1 M3 12h1 M3 18h1",
   link: "M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2",
   copy: "M8 8h12v13H8z M16 8V3H3v13h5",
+  university: "M3 9l9-5 9 5 M5 9v9 M9 9v9 M15 9v9 M19 9v9 M3 20h18",
+  palette:
+    "M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-1.4 1-2 2.3-2H19a2 2 0 0 0 2-2 9 9 0 0 0-9-9z M7.5 11h.01 M10.5 7.5h.01 M15 7.5h.01",
+  save: "M5 3h11l3 3v15H5z M8 3v6h8V3 M8 21v-7h8v7",
   restore: "M3 10a9 9 0 1 1 0 5 M3 4v6h6 M12 7v5l3 2",
 } as const;
 export function Icon({

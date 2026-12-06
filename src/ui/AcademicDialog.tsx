@@ -461,7 +461,12 @@ export default function AcademicDialog({
       () => initial ?? (kind === "image" ? null : newAcademic(kind)),
     ),
     [error, setError] = useState(""),
-    [loading, setLoading] = useState(false);
+    [loading, setLoading] = useState(false),
+    [emptyAttempt, setEmptyAttempt] = useState(false);
+  const emptyTable =
+    !editing &&
+    data?.kind === "table" &&
+    data.cells.every((row) => row.every((cell) => !cell.trim()));
   const preview = useMemo(() => {
     if (!data) return { html: "", error: "" };
     try {
@@ -476,6 +481,11 @@ export default function AcademicDialog({
   function submit(e: FormEvent) {
     e.preventDefault();
     try {
+      if (emptyTable) {
+        setEmptyAttempt(true);
+        setError("");
+        return;
+      }
       if (!data || preview.error)
         throw Error(preview.error || "Selecciona una imagen.");
       onSave(validateAcademic(data));
@@ -614,6 +624,12 @@ export default function AcademicDialog({
             {error}
           </p>
         ) : null}
+        {emptyAttempt && emptyTable ? (
+          <p role="alert" className="notice error" id="empty-table-notice">
+            La tabla está vacía. Escribe datos en al menos una celda para
+            insertarla.
+          </p>
+        ) : null}
         <div className="modal-actions">
           <button type="button" className="button secondary" onClick={onClose}>
             Cancelar
@@ -621,6 +637,9 @@ export default function AcademicDialog({
           <button
             className="button primary"
             disabled={loading || !data || !!preview.error}
+            aria-describedby={
+              emptyAttempt && emptyTable ? "empty-table-notice" : undefined
+            }
           >
             {editing ? "Guardar elemento" : "Insertar elemento"}
           </button>
