@@ -2791,6 +2791,34 @@ summary::-webkit-details-marker {
   margin: 0 0 4px;
   font-size: 13px;
 }
+/* Importación más compacta: separador y encabezado comparten fila. */
+.data-import {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: end;
+}
+.data-import > * {
+  grid-column: 1 / -1;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.data-import > .field:has(select),
+.data-import > .check-field {
+  grid-column: auto;
+}
+.data-import > .check-field {
+  min-height: 40px;
+}
+.data-import > .check-field input {
+  flex-shrink: 0;
+}
+.data-import > p {
+  font-size: 12px;
+}
+.data-import > .button {
+  justify-self: start;
+}
 .preview-stale {
   opacity: 0.55;
 }

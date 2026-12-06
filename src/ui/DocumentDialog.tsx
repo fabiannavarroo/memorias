@@ -7,6 +7,7 @@ import type { FormEvent } from "react";
 import type { Project } from "../domain/project.js";
 import { Modal } from "./Modal.js";
 import { Icon } from "./Icons.js";
+import { isStaticSite } from "./deployment.js";
 export type LibraryDialog =
   { type: "create" } | { type: "rename" | "trash"; project: Project };
 interface Props {
@@ -163,7 +164,9 @@ export default function DocumentDialog({
               </div>
               <p className="form-hint">
                 <Icon name="shield" size={15} />
-                Se guardará únicamente en este navegador.
+                {isStaticSite
+                  ? "Se guardará únicamente en este navegador."
+                  : "Se guardará únicamente en este ordenador."}
               </p>
             </>
           ) : null}
