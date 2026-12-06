@@ -48,8 +48,17 @@ import {
 } from "@tiptap/extension-text-style";
 import { validateContent, safeLink, type RichNode } from "../domain/project.js";
 import { BlockIdentity, PageBreak } from "../editor/extensions.js";
-import { Pagination } from "../editor/pagination.js";
-import { cleanPastedHtml } from "../editor/paste.js";
+import {
+  Pagination,
+  repaginate,
+  type PageMap,
+} from "../editor/pagination.js";
+import { textToLatex } from "../academic/unicode-latex.js";
+import {
+  cleanPastedHtml,
+  hasMathLines,
+  plainTextToHtml,
+} from "../editor/paste.js";
 import { Icon, type IconName } from "./Icons.js";
 import { Modal } from "./Modal.js";
 import { normalizeSearch } from "./menu.js";
@@ -132,6 +141,8 @@ interface Props {
   onOutline: (items: OutlineItem[]) => void;
   /** Número aproximado de hojas de la vista por páginas. */
   onPages?: (pages: number) => void;
+  /** Maquetación real del PDF; si llega, sus saltos mandan en la vista. */
+  pageMap?: PageMap | null;
   onReady: (editor: Editor | null) => void;
   onError: (error: string) => void;
   onSave: () => void;
@@ -154,6 +165,7 @@ export default function TextEditor({
   onChange,
   onOutline,
   onPages,
+  pageMap = null,
   onReady,
   onError,
   onSave,
@@ -164,6 +176,8 @@ export default function TextEditor({
   top,
   bottom,
 }: Props) {
+  const pageMapRef = useRef<PageMap | null>(pageMap);
+  pageMapRef.current = pageMap;
   const callbacks = useRef({
     onChange,
     onOutline,
@@ -443,6 +457,7 @@ export default function TextEditor({
       PageBreak,
       Pagination.configure({
         onPages: (pages) => callbacks.current.onPages?.(pages),
+        pageMap: () => pageMapRef.current,
       }),
       Citation.configure({
         onEdit: (pos, node) => setReference({ type: "citation", pos, node }),
@@ -574,6 +589,19 @@ export default function TextEditor({
           );
           return true;
         }
+        // Texto plano con líneas de matemáticas: se pega como HTML para que
+        // esas líneas pasen a fórmulas en línea.
+        const plain = event.clipboardData?.getData("text/plain") ?? "";
+        if (
+          plain &&
+          !event.clipboardData?.getData("text/html") &&
+          !plain.includes("\t") &&
+          hasMathLines(plain)
+        ) {
+          event.preventDefault();
+          _view.pasteHTML(plainTextToHtml(plain));
+          return true;
+        }
         try {
           const cells = pastedGrid(
             event.clipboardData?.getData("text/plain") ?? "",
@@ -633,6 +661,9 @@ export default function TextEditor({
         editor.state.tr.setMeta(sectionKey, referenceContext),
       );
   }, [editor, referenceContext]);
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) repaginate(editor.view);
+  }, [editor, pageMap]);
   // Último color elegido, como en un procesador de textos.
   const [inkColor, setInkColor] = useState("#c62828");
   const [markColor, setMarkColor] = useState("#fff176");
@@ -752,6 +783,15 @@ export default function TextEditor({
     if (item.id === "citation" || item.id === "crossReference") {
       ensureBlockIds(editor);
       setReference({ type: item.id, from, to });
+    } else if (item.id === "formula" && from < to) {
+      // Texto seleccionado («x² ≤ 2/3»): se abre ya convertido a fórmula.
+      const text = editor.state.doc.textBetween(from, to, " ", " ");
+      setAcademic({
+        kind: "formula",
+        data: { kind: "formula", latex: textToLatex(text), display: false },
+        from,
+        to,
+      });
     } else setAcademic({ kind: item.id, from, to });
   }
   function chooseSlash(item: MenuItem) {

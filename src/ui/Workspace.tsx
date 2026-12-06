@@ -24,6 +24,9 @@ import { upsertReference } from "./EntryForm.js";
 import { Icon } from "./Icons.js";
 import { Modal } from "./Modal.js";
 import { requestPdf } from "./pdf-client.js";
+import { isStaticSite } from "./deployment.js";
+import { createLayoutClient } from "../browser-pdf/layout-client.js";
+import type { PageMap } from "../editor/pagination.js";
 type SettingsTab = "design" | "style" | "scholarly";
 const SETTINGS_TABS: [SettingsTab, string][] = [
   ["design", "Universidad"],
@@ -49,6 +52,32 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
   const save = useSyncExternalStore(session.subscribe, () => session.state);
   const [outline, setOutline] = useState<OutlineItem[]>([]);
   const [contentPages, setContentPages] = useState(1);
+  const [pageMap, setPageMap] = useState<PageMap | null>(null);
+  // En la web, los saltos de la vista salen de la maquetación real del PDF.
+  const layoutClient = useRef<ReturnType<typeof createLayoutClient> | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!isStaticSite) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      layoutClient.current ??= createLayoutClient();
+      void layoutClient.current.layout(session.current).then((map) => {
+        if (active && map) setPageMap(map);
+      });
+    }, 900);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [
+    session,
+    project.content,
+    project.presentation,
+    project.cover,
+    project.scholarly,
+  ]);
+  useEffect(() => () => layoutClient.current?.dispose(), []);
   const [editor, setEditor] = useState<Editor | null>(null);
   // Un único panel de ajustes con pestañas en lugar de cuatro ventanas.
   const [panel, setPanel] = useState<SettingsTab | null>(null);
@@ -172,6 +201,7 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
       data-template={project.presentation.templateId}
       data-table-style={resolveStyle(project.presentation).tableStyle}
       data-orientation={resolveStyle(project.presentation).orientation}
+      data-pages-from={pageMap ? "pdf" : "editor"}
       style={styleVariables(project.presentation) as CSSProperties}
     >
       <header className="workspace-header">
@@ -391,6 +421,7 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
             }
             onOutline={setOutline}
             onPages={setContentPages}
+            pageMap={pageMap}
             onReady={setEditor}
             onError={setEditorError}
             onSave={() => void session.flush().catch(() => {})}

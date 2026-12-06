@@ -7,6 +7,11 @@ import sansRegular from "@fontsource/source-sans-3/files/source-sans-3-latin-400
 import sansItalic from "@fontsource/source-sans-3/files/source-sans-3-latin-400-italic.woff?url";
 import sansBold from "@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff?url";
 import sansBoldItalic from "@fontsource/source-sans-3/files/source-sans-3-latin-700-italic.woff?url";
+import mainRegular from "katex/dist/fonts/KaTeX_Main-Regular.woff?url";
+import mainItalic from "katex/dist/fonts/KaTeX_Main-Italic.woff?url";
+import mainBold from "katex/dist/fonts/KaTeX_Main-Bold.woff?url";
+import mainBoldItalic from "katex/dist/fonts/KaTeX_Main-BoldItalic.woff?url";
+import amsRegular from "katex/dist/fonts/KaTeX_AMS-Regular.woff?url";
 export const fontNames = {
   "Libertinus Serif": "Libertinus",
   "Source Sans 3": "SourceSans",
@@ -20,7 +25,15 @@ const files = {
   sansItalic,
   sansBold,
   sansBoldItalic,
+  mainRegular,
+  mainItalic,
+  mainBold,
+  mainBoldItalic,
+  amsRegular,
 };
+/** Fuentes de respaldo para símbolos que las de texto no tienen (≤, ∞, ∪, ℝ…). */
+export const SYMBOL_FONT = "KaTeXMain",
+  DOUBLE_STRUCK_FONT = "KaTeXAMS";
 const definitions = {
   Libertinus: {
     normal: "serifRegular",
@@ -33,6 +46,18 @@ const definitions = {
     italics: "sansItalic",
     bold: "sansBold",
     bolditalics: "sansBoldItalic",
+  },
+  KaTeXMain: {
+    normal: "mainRegular",
+    italics: "mainItalic",
+    bold: "mainBold",
+    bolditalics: "mainBoldItalic",
+  },
+  KaTeXAMS: {
+    normal: "amsRegular",
+    italics: "amsRegular",
+    bold: "amsRegular",
+    bolditalics: "amsRegular",
   },
 };
 function base64(bytes: Uint8Array) {
@@ -59,7 +84,9 @@ export async function loadFonts() {
   return { vfs, definitions, metrics };
 }
 export function metricKey(font: string, bold = false, italic = false) {
-  const key = font === "Libertinus" ? "serif" : "sans";
+  if (font === DOUBLE_STRUCK_FONT) return "amsRegular";
+  const key =
+    font === "Libertinus" ? "serif" : font === SYMBOL_FONT ? "main" : "sans";
   return (
     key +
     (bold ? (italic ? "BoldItalic" : "Bold") : italic ? "Italic" : "Regular")

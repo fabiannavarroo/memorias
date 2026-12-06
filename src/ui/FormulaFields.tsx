@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormulaData } from "../academic/data.js";
+import { textToLatex, unicodeToLatex } from "../academic/unicode-latex.js";
 /**
  * Parte de la API de MathLive que se usa. TypeScript resuelve los tipos de su
  * versión de servidor; el cliente carga la de navegador.
@@ -55,6 +56,41 @@ const SYMBOLS = [
   ["≤", "\\le"],
   ["≥", "\\ge"],
   ["≠", "\\ne"],
+  ["≈", "\\approx"],
+  ["÷", "\\div"],
+  ["·", "\\cdot"],
+  ["∀", "\\forall"],
+  ["∃", "\\exists"],
+  ["∄", "\\nexists"],
+  ["∈", "\\in"],
+  ["∉", "\\notin"],
+  ["⊂", "\\subset"],
+  ["⊆", "\\subseteq"],
+  ["∪", "\\cup"],
+  ["∩", "\\cap"],
+  ["∖", "\\setminus"],
+  ["∅", "\\emptyset"],
+  ["ℝ", "\\mathbb{R}"],
+  ["ℕ", "\\mathbb{N}"],
+  ["ℤ", "\\mathbb{Z}"],
+  ["ℚ", "\\mathbb{Q}"],
+  ["ℂ", "\\mathbb{C}"],
+  ["→", "\\to"],
+  ["⇒", "\\Rightarrow"],
+  ["⇔", "\\Leftrightarrow"],
+  ["¬", "\\neg"],
+  ["∧", "\\land"],
+  ["∨", "\\lor"],
+  ["∂", "\\partial"],
+  ["∇", "\\nabla"],
+  ["°", "^{\\circ}"],
+  ["Δ", "\\Delta"],
+  ["Σ", "\\Sigma"],
+  ["Ω", "\\Omega"],
+  ["φ", "\\varphi"],
+  ["ε", "\\varepsilon"],
+  ["ρ", "\\rho"],
+  ["τ", "\\tau"],
 ] as const;
 const MATRICES = [
   ["pmatrix", "( )"],
@@ -109,6 +145,21 @@ export default function FormulaFields({
         mf.className = "math-visual";
         mf.value = latest.current.data.latex;
         mf.addEventListener("input", () => emit(read(mf)));
+        // Texto pegado de otro sitio (−∞, x², ≤, ℝ…): se inserta como LaTeX.
+        mf.addEventListener(
+          "paste",
+          (event) => {
+            const text = (event as ClipboardEvent).clipboardData?.getData(
+              "text/plain",
+            );
+            if (!text || !/[^\x00-\x7f]|\//.test(text)) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            mf.insert(textToLatex(text), { focus: true });
+            emit(read(mf));
+          },
+          true,
+        );
         host.current.append(mf);
         created = mf;
         field.current = mf;
@@ -252,7 +303,13 @@ export default function FormulaFields({
           maxLength={3000}
           spellCheck={false}
           value={data.latex}
-          onChange={(e) => emit(e.target.value)}
+          onChange={(e) =>
+            emit(
+              /[^\x00-\x7f]/.test(e.target.value)
+                ? unicodeToLatex(e.target.value)
+                : e.target.value,
+            )
+          }
         />
       </label>
     </>

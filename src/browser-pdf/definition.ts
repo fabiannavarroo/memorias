@@ -17,7 +17,13 @@ import {
 } from "../scholarly/model.js";
 import { entryAnchor, tocEntries } from "../scholarly/render.js";
 import { resolveStyle } from "../templates/style.js";
-import { fontNames, metricKey } from "./fonts.js";
+import {
+  DOUBLE_STRUCK_FONT,
+  SYMBOL_FONT,
+  fontNames,
+  metricKey,
+} from "./fonts.js";
+import { symbolRuns } from "./symbols.js";
 import type { MathSvg } from "./math.js";
 export const mm = (value: number) => (value * 72) / 25.4;
 export interface Prepared {
@@ -96,6 +102,30 @@ export function browserDefinition(
       1.12
     );
   }
+  /** Símbolos que la fuente del texto no tiene: se dibujan con la de KaTeX. */
+  function withSymbols(text: string, style: Style): { text: string; style: Style }[] {
+    const has = (name: string | null, cp: number) => {
+      const f = name
+        ? prepared.metrics.get(
+            metricKey(name, style.bold === true, style.italics === true),
+          )
+        : font(style);
+      // fontkit lo ofrece aunque sus tipos no lo declaren.
+      return Boolean(
+        (f as unknown as { hasGlyphForCodePoint?: (cp: number) => boolean })
+          ?.hasGlyphForCodePoint?.(cp),
+      );
+    };
+    return symbolRuns(text, has, SYMBOL_FONT, DOUBLE_STRUCK_FONT).map((run) => ({
+      text: run.text,
+      style: {
+        ...style,
+        ...(run.font ? { font: run.font } : {}),
+        ...(run.sup ? { sup: true } : {}),
+        ...(run.sub ? { sub: true } : {}),
+      },
+    }));
+  }
   function parts(nodes: RichNode[], style: Style): Part[] {
     return nodes.flatMap<Part>((n) => {
       const next: Style = { ...style };
@@ -144,14 +174,12 @@ export function browserDefinition(
         ];
       }
       const value = n.type === "hardBreak" ? "\n" : (n.text ?? "");
-      return [
-        {
-          text: value,
-          style: next,
-          ...(link ? { link } : {}),
-          ...(dest ? { linkToDestination: dest } : {}),
-        },
-      ];
+      return withSymbols(value, next).map((run) => ({
+        text: run.text,
+        style: run.style,
+        ...(link ? { link } : {}),
+        ...(dest ? { linkToDestination: dest } : {}),
+      }));
     });
   }
   function inline(
@@ -519,7 +547,18 @@ export function browserDefinition(
       margin: [0, 6, 0, 8],
     } as Content;
   }
+  /**
+   * Marca de maquetación: un estilo inexistente que pdfmake ignora al dibujar
+   * pero conserva al informar de dónde cae cada nodo (vista por páginas).
+   */
   function block(n: RichNode, available: number): Content {
+    const content = blockContent(n, available),
+      id = n.attrs?.id;
+    return id && content && typeof content === "object" && !Array.isArray(content)
+      ? ({ stack: [content], style: `mem-layout-${id}` } as Content)
+      : content;
+  }
+  function blockContent(n: RichNode, available: number): Content {
     const id = n.attrs?.id,
       anchor = id ? blockAnchor(id) : undefined;
     if (n.type === "academicBlock")

@@ -3233,10 +3233,18 @@ summary::-webkit-details-marker {
   position: relative;
   min-height: 0;
 }
-.page-gap {
+.page-gap,
+.page-gap > span {
   display: block;
   user-select: none;
   pointer-events: none;
+}
+/* Mientras se mide la hoja, los separadores no ocupan sitio. */
+.paginating .page-gap {
+  display: none;
+}
+.page-gap-inline {
+  text-indent: 0;
 }
 .page-gap-band {
   margin: 0 -1px;
@@ -3344,4 +3352,89 @@ summary::-webkit-details-marker {
 .image-align + .image-align {
   border-left: 1px solid var(--rule);
   padding-left: 6px;
+}
+
+/* Las acciones de fórmulas y gráficas flotan: no ocupan sitio en la hoja. */
+.block-node > .academic-node-actions,
+.inline-node .academic-node-actions {
+  position: absolute;
+  z-index: 6;
+  margin: 0;
+  display: none;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px #1d304b1f;
+  background: var(--paper);
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.2;
+  text-indent: 0;
+}
+/* Las de bloque siguen en el árbol accesible: transparentes hasta usarlas. */
+.block-node > .academic-node-actions {
+  display: inline-flex;
+  opacity: 0;
+  top: 0;
+  right: 0;
+  transition: opacity 0.12s;
+}
+.inline-node .academic-node-actions {
+  left: 0;
+  top: calc(100% + 4px);
+}
+.block-node:hover > .academic-node-actions,
+.block-node:focus-within > .academic-node-actions,
+.block-node.is-selected > .academic-node-actions {
+  opacity: 1;
+}
+.inline-node:focus-within .academic-node-actions,
+.inline-node.is-selected .academic-node-actions {
+  display: inline-flex;
+}
+.editor-page-break {
+  margin: 6px -20px;
+}
+/* Las acciones de la tabla y su nota vacía tampoco ocupan sitio en la hoja. */
+.sheet-table > .table-sheet-actions {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  z-index: 6;
+  margin: 0;
+  padding: 6px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px #1d304b1f;
+}
+.sheet-table > .table-note:placeholder-shown {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  opacity: 0;
+}
+.sheet-table:focus-within > .table-note:placeholder-shown {
+  opacity: 1;
+}
+.sheet-table:focus-within > .table-note:placeholder-shown ~ .table-sheet-actions {
+  top: calc(100% + 30px);
+}
+.table-node:hover:not(:focus-within):not(.is-selected) .table-sheet-actions {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (hover: none) {
+  .table-node:not(:focus-within):not(.is-selected) .table-sheet-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+/* Sin el sombreado gris de MathLive al escribir dentro de una fracción o grupo. */
+.math-visual {
+  background: var(--paper);
+  --contains-highlight-background-color: transparent;
+  --selection-background-color: #d4e3fb;
+  --selection-color: inherit;
+  --highlight-text: transparent;
+  --primary: var(--blue-ink);
 }

@@ -13,9 +13,16 @@ import { loadFonts } from "./fonts.js";
 import { mathSvg, type MathSvg } from "./math.js";
 import { browserDefinition, type Prepared } from "./definition.js";
 import { inspectBrowserPdf } from "./inspect.js";
+/** Hoja de inicio, posición vertical (0–1) y hojas que ocupa cada bloque. */
+export type BlockLayout = Record<
+  string,
+  { page: number; ratio: number; pages: number }
+>;
 export async function generateBrowserPdf(
   input: Project,
   onProgress: (message: string) => void = () => {},
+  /** Solo maquetar: devuelve dónde cae cada bloque, sin índice ni comprobaciones. */
+  layout?: BlockLayout,
 ) {
   const project = validateProject(input),
     refs = referenceContext(project.content, project.scholarly);
@@ -59,7 +66,27 @@ export async function generateBrowserPdf(
         : "Maquetando el documento en tu navegador…",
     );
     const definition = browserDefinition(project, prepared, previous);
+    if (layout) {
+      const decide = definition.pageBreakBefore;
+      // pdfmake consulta cada nodo ya colocado: se anota dónde quedó cada bloque.
+      definition.pageBreakBefore = (node, queries) => {
+        const style = (node as { style?: unknown }).style;
+        const id =
+          typeof style === "string" && style.startsWith("mem-layout-")
+            ? style.slice("mem-layout-".length)
+            : null;
+        if (id && node.startPosition)
+          layout[id] = {
+            page: node.startPosition.pageNumber,
+            ratio: node.startPosition.verticalRatio ?? 0,
+            pages: node.pageNumbers?.length ?? 1,
+          };
+        return decide ? decide(node, queries) : false;
+      };
+    }
     const buffer = await pdfMake.createPdf(definition).getBuffer();
+    if (layout)
+      return { bytes: new Uint8Array(buffer), pages: 0 };
     const bytes = new Uint8Array(buffer);
     const actual = await inspectBrowserPdf(bytes);
     if (

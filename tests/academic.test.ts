@@ -254,3 +254,34 @@ test("Los nuevos tipos de gráfica se dibujan y el quesito rechaza valores negat
   };
   assert.throws(() => chartNumbers(pie), /negativos/);
 });
+test("El texto matemático copiado se convierte en LaTeX válido", async () => {
+  const { textToLatex, looksLikeMath } = await import(
+    "../src/academic/unicode-latex.js"
+  );
+  assert.equal(
+    textToLatex("(x − 3)/(−1) > (x − 3)/1"),
+    "\\frac{x - 3}{-1} > \\frac{x - 3}{1}",
+  );
+  assert.equal(
+    textToLatex("(−∞, −3] ∪ [3, ∞)"),
+    "(-\\infty, -3] \\cup [3, \\infty)",
+  );
+  assert.equal(textToLatex("x⁴ − 13x²"), "x^{4} - 13x^{2}");
+  assert.equal(textToLatex("ℝ ∖ {1}"), "\\mathbb{R} \\setminus \\{1\\}");
+  assert.equal(textToLatex("∀ x ∈ ℕ"), "\\forall x \\in \\mathbb{N}");
+  assert.ok(looksLikeMath("−x + 3 > x − 3"));
+  assert.ok(!looksLikeMath("Los denominadores son constantes."));
+});
+test("Los símbolos que falten en la fuente del PDF usan la de respaldo", async () => {
+  const { symbolRuns } = await import("../src/browser-pdf/symbols.js");
+  const latin = (font: string | null, cp: number) =>
+    font === null ? cp < 0x250 : font === "S" ? cp !== 0x211d : true;
+  assert.deepEqual(symbolRuns("x⁴ ≤ ℝ", latin, "S", "D"), [
+    { text: "x", font: null },
+    { text: "4", font: null, sup: true },
+    { text: " ", font: null },
+    { text: "≤", font: "S" },
+    { text: " ", font: null },
+    { text: "R", font: "D" },
+  ]);
+});

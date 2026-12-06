@@ -1,3 +1,4 @@
+import { unicodeToLatex } from "../academic/unicode-latex.js";
 import { Extension } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
@@ -44,9 +45,10 @@ export const InlineMathInput = Extension.create({
             );
             const latex = OPENING.exec(before)?.[1];
             if (!latex || latex.trim() !== latex) return false;
+            // Símbolos copiados (−, ∞, ≤, ℝ…) se pasan a sus órdenes LaTeX.
             const data: FormulaData = {
               kind: "formula",
-              latex,
+              latex: unicodeToLatex(latex),
               display: false,
             };
             try {

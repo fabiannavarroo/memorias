@@ -6,7 +6,11 @@ import {
   type NodeViewProps,
 } from "@tiptap/react";
 import { useMemo, useContext } from "react";
-import { KIND_LABELS, type AcademicData } from "../academic/data.js";
+import {
+  KIND_LABELS,
+  validateAcademic,
+  type AcademicData,
+} from "../academic/data.js";
 import { academicHtml } from "../academic/render.js";
 import ImageView from "./image-view.js";
 import TableView from "./table-view.js";
@@ -144,6 +148,37 @@ function AcademicView(props: NodeViewProps) {
     </NodeViewWrapper>
   );
 }
+/** Fórmula pegada: se valida igual que una escrita; si falla, queda como texto. */
+function pastedFormula(el: HTMLElement, display: boolean) {
+  const latex =
+    el.getAttribute(display ? "data-memorias-latex-block" : "data-memorias-latex") ?? "";
+  try {
+    const data = validateAcademic({ kind: "formula", latex, display });
+    academicHtml(data);
+    return { data };
+  } catch {
+    return false;
+  }
+}
+/** Imagen pegada dentro de un HTML: solo PNG, JPEG o WebP incrustados. */
+function pastedImage(el: HTMLElement) {
+  try {
+    const data = validateAcademic({
+      kind: "image",
+      image: {
+        name: "imagen-pegada.png",
+        dataUrl: el.getAttribute("src") ?? "",
+      },
+      alt: (el.getAttribute("alt") ?? "").slice(0, 500),
+      caption: "",
+      widthPercent: 75,
+      align: "center",
+    });
+    return { data };
+  } catch {
+    return false;
+  }
+}
 function academicNode(name: string, inline: boolean) {
   return Node.create<Options>({
     name,
@@ -159,7 +194,21 @@ function academicNode(name: string, inline: boolean) {
       return { data: { default: null } };
     },
     parseHTML() {
-      return [];
+      // Solo marcas que deja el limpiador de pegado; el resto no se interpreta.
+      return inline
+        ? [
+            {
+              tag: "span[data-memorias-latex]",
+              getAttrs: (el) => pastedFormula(el, false),
+            },
+          ]
+        : [
+            {
+              tag: "div[data-memorias-latex-block]",
+              getAttrs: (el) => pastedFormula(el, true),
+            },
+            { tag: "img[data-memorias-image]", getAttrs: pastedImage },
+          ];
     },
     renderHTML() {
       return [
