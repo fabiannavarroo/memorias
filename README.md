@@ -1,15 +1,15 @@
 # Memorias · editor académico local
 
-**Fase 7 completada: distribución local.** Aplicación gratuita en español para crear, editar, guardar, recuperar y exportar documentos académicos desde este ordenador. No utiliza cuentas, servicios de IA, almacenamiento en la nube ni claves de API.
+**Versión 0.8.0: PDF también desde la web.** Aplicación gratuita en español para crear, editar, guardar, recuperar y exportar documentos académicos desde este ordenador. No utiliza cuentas, servicios de IA, almacenamiento en la nube ni claves de API.
 
-Incluye una biblioteca de documentos, editor visual React/Tiptap, guardado automático en IndexedDB, papelera recuperable, copias editables y PDF A4 generado con Chromium local. Incluye las seis universidades públicas de Madrid, tres portadas, tres plantillas académicas y personalización visual de estilos independiente del contenido. Añade fórmulas visuales, tablas, CSV/Excel, imágenes locales, gráficas editables, bibliografía, referencias cruzadas e índice paginado.
+Incluye una biblioteca de documentos, editor visual React/Tiptap, guardado automático en IndexedDB, papelera recuperable, copias editables y PDF A4 generado en el navegador o con Chromium local. Incluye las seis universidades públicas de Madrid, tres portadas, tres plantillas académicas y personalización visual de estilos independiente del contenido. Añade fórmulas visuales, tablas, CSV/Excel, imágenes locales, gráficas editables, bibliografía, referencias cruzadas e índice paginado.
 
 ## Web y descargas
 
-- **[Abrir Memorias en GitHub Pages](https://fabiannavarroo.github.io/memorias/)**: edición y guardado en tu navegador.
+- **[Abrir Memorias en GitHub Pages](https://fabiannavarroo.github.io/memorias/)**: edición, guardado, vista previa y descarga PDF en tu navegador, sin instalar nada.
 - **[Descargar la aplicación local](https://github.com/fabiannavarroo/memorias/releases/latest)**: incluye el servicio de exportación PDF con Chromium.
 
-Pages no ejecuta Node. Para generar PDF o su vista previa, descarga una copia editable desde la web e impórtala en la aplicación local. Ambas bibliotecas son independientes. El contenido de los documentos no se envía a GitHub.
+En la web, pulsa **Vista previa** o **Exportar PDF**. El PDF se genera en tu dispositivo, sin cuentas, APIs ni servicios de pago. La primera generación descarga el motor y las fuentes desde el mismo sitio. El contenido no se envía a GitHub. La aplicación local sigue disponible como alternativa; ambas bibliotecas son independientes. Los motores pueden repartir el contenido en páginas distintas y cada uno calcula su propio índice real. [Detalles y pruebas del PDF web](docs/pdf-en-navegador.md).
 
 [Publicación y comprobaciones](docs/publicacion.md).
 
@@ -21,7 +21,7 @@ Usa siempre la misma dirección, navegador y perfil. Los documentos pertenecen a
 
 ## Instalar y arrancar
 
-Descarga o copia el paquete local `release/memorias-local-0.7.2.tar.gz`, extrae **toda la carpeta** y abre una terminal dentro. Requiere Node.js 24 o superior y npm:
+Descarga o copia el paquete local `release/memorias-local-0.8.0.tar.gz`, extrae **toda la carpeta** y abre una terminal dentro. Requiere Node.js 24 o superior y npm:
 
 ```sh
 npm ci --omit=dev

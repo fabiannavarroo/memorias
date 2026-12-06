@@ -1,6 +1,10 @@
 # Instalación, actualización y recuperación
 
-## Requisitos
+## Usar la web sin instalar
+
+Abre [Memorias](https://fabiannavarroo.github.io/memorias/). Puedes editar, guardar, previsualizar y descargar PDF directamente. No necesitas Node, Chromium instalado por separado, cuentas ni servicios de pago. El navegador descarga los recursos del sitio; el documento se procesa en tu equipo. Esta guía describe la alternativa local.
+
+## Requisitos de la alternativa local
 
 Node.js **24 o superior**, npm incluido con Node y un sistema compatible con Chromium de Playwright. Probado en macOS con Node 24; Windows y Linux no están certificados en este proyecto. La descarga inicial de dependencias y Chromium necesita Internet y espacio libre para ambos. No se requieren Python, cuentas ni claves de API para usar Memorias.
 
@@ -8,8 +12,8 @@ La distribución contiene cliente y servidor compilados. No incluye Node, `node_
 
 ## Instalar el paquete local
 
-1. Extrae **toda** la carpeta `memorias-local-0.7.2` del archivo `.tar.gz`. Puedes usar un descompresor o `tar -xzf memorias-local-0.7.2.tar.gz` desde una terminal. El archivo `.sha256` permite comprobar que la copia coincide con el paquete entregado; no es una firma digital.
-2. Abre Terminal en macOS/Linux o PowerShell en Windows y entra en la carpeta extraída. Por ejemplo: `cd "ruta/a/memorias-local-0.7.2"`.
+1. Extrae **toda** la carpeta `memorias-local-0.8.0` del archivo `.tar.gz`. Puedes usar un descompresor o `tar -xzf memorias-local-0.8.0.tar.gz` desde una terminal. El archivo `.sha256` permite comprobar que la copia coincide con el paquete entregado; no es una firma digital.
+2. Abre Terminal en macOS/Linux o PowerShell en Windows y entra en la carpeta extraída. Por ejemplo: `cd "ruta/a/memorias-local-0.8.0"`.
 3. Ejecuta los comandos siguientes, uno por uno, y comprueba que no terminan con error:
 
 ```sh

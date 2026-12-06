@@ -43,7 +43,7 @@ La bibliografía es numérica propia; no se certifica APA/IEEE ni se importa Bib
 
 ## Exportar y comprobar
 
-Usa **Vista previa** para revisar el PDF o **Exportar PDF** para descargarlo. Comprueba portada, índice, tablas, figuras y bibliografía. Un aviso de límite de páginas es orientativo. Si un elemento no cabe, reduce su tamaño, contenido o márgenes y repite la exportación. El PDF conserva texto y gráficos vectoriales donde corresponde; no sustituye la copia editable.
+Usa **Vista previa** para revisar el PDF o **Exportar PDF** para descargarlo, también en la web sin instalar nada. La generación ocurre en tu dispositivo y no sube el documento a un servidor. La primera vez se descargan el motor y las fuentes del mismo sitio; espera al indicador de progreso. Puedes cerrar el diálogo para cancelar sin perder contenido. El motor web y Chromium local pueden paginar de forma distinta; el índice siempre se calcula sobre el PDF de ese motor. Comprueba portada, índice, tablas, figuras y bibliografía. Un aviso de límite de páginas es orientativo. Si un elemento no cabe, reduce su tamaño, contenido o márgenes y repite la exportación. El PDF conserva texto y gráficos vectoriales donde corresponde; no sustituye la copia editable.
 
 ## Límites
 

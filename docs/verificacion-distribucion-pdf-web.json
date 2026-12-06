@@ -1,0 +1,28 @@
+{
+  "version": "0.8.0",
+  "checks": [
+    "Checksum del archivo",
+    "Hashes de todos los archivos",
+    "Sin documentos personales, pruebas, herramientas ni resultados",
+    "Instalación limpia con npm ci --omit=dev",
+    "Sin dependencia de desarrollo tsx",
+    "Sin dependencia de desarrollo vite",
+    "Sin dependencia de desarrollo typescript",
+    "Sin dependencia de desarrollo @playwright/test",
+    "Sin dependencia de desarrollo pagedjs",
+    "Sin dependencia de desarrollo lightningcss",
+    "Chromium instalado y diagnóstico completo",
+    "Diagnóstico claro cuando falta Chromium",
+    "Arranque Node desde otro directorio de trabajo",
+    "Crear con UC3M, editar, guardar y recuperar",
+    "Importar y exportar copia completa sin pérdida",
+    "Cambio de plantilla conserva contenido",
+    "Vista previa y PDF con fuentes, imágenes, matemáticas y referencias",
+    "Documento de 100 capítulos exportado por el paquete instalado",
+    "Sin errores de navegador ni conexiones externas"
+  ],
+  "files": 321,
+  "errors": [],
+  "external": [],
+  "serverLog": "Memorias · http://127.0.0.1:4175 · aplicación local\n"
+}

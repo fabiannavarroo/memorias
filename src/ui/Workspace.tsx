@@ -1,5 +1,4 @@
 import PagesNotice from "./PagesNotice.js";
-import { isStaticSite, downloadUrl } from "./deployment.js";
 import ScholarlyPanel from "./ScholarlyPanel.js";
 import { referenceContext } from "../scholarly/model.js";
 import { ensureBlockIds } from "../editor/references.js";
@@ -49,7 +48,9 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
   );
   const [error, setError] = useState("");
   const [editorError, setEditorError] = useState("");
-  const [pdfHelp, setPdfHelp] = useState(false);
+  const pdfAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => pdfAbort.current?.abort(), []);
+  const [pdfProgress, setPdfProgress] = useState("Preparando el PDF…");
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfInfo, setPdfInfo] = useState<{
     pages: number;
@@ -101,19 +102,22 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
     [],
   );
   async function pdf(showPreview: boolean) {
-    if (isStaticSite) {
-      setPdfHelp(true);
-      return;
-    }
     setError("");
     if (editorError) {
       setError(editorError);
       return;
     }
+    const controller = new AbortController();
+    pdfAbort.current = controller;
+    setPdfProgress("Preparando el PDF…");
     setPdfBusy(true);
     try {
       await session.flush();
-      const { blob, pages } = await requestPdf(session.current);
+      const { blob, pages } = await requestPdf(
+        session.current,
+        setPdfProgress,
+        controller.signal,
+      );
       setPdfInfo({ pages, limit: session.current.scholarly.pageLimit });
       if (showPreview) {
         if (previewRef.current) URL.revokeObjectURL(previewRef.current);
@@ -123,10 +127,15 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
       } else downloadBlob(blob, fileName(session.current.title, "pdf"));
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "No se ha podido preparar el PDF.",
+        e instanceof DOMException && e.name === "AbortError"
+          ? "Generación cancelada. El documento sigue guardado."
+          : e instanceof Error
+            ? e.message
+            : "No se ha podido preparar el PDF.",
       );
     } finally {
       setPdfBusy(false);
+      pdfAbort.current = null;
     }
   }
   const words = plainText(project.content)
@@ -455,51 +464,14 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
           />
         ) : null}
       </div>
-      {pdfHelp ? (
-        <Modal
-          title="PDF en la aplicación local"
-          onClose={() => setPdfHelp(false)}
-        >
-          <p className="modal-description">
-            GitHub Pages aloja el editor. La vista previa paginada y la
-            exportación PDF utilizan Chromium en tu ordenador.
-          </p>
-          <ol className="pdf-local-steps">
-            <li>Descarga una copia editable de este documento.</li>
-            <li>Instala y abre la aplicación local en 127.0.0.1:4173.</li>
-            <li>Importa la copia y utiliza Vista previa o Exportar PDF.</li>
-          </ol>
-          <p className="modal-description">
-            La biblioteca de esta web y la local son independientes. Importar la
-            copia conserva contenido, imágenes, gráficas, referencias y estilos.
-          </p>
-          <div className="modal-actions">
-            <a
-              className="button secondary"
-              href={downloadUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Descargar aplicación local
-            </a>
-            <button
-              className="button primary"
-              onClick={() => downloadBackup(session.current)}
-            >
-              Descargar copia editable
-            </button>
-          </div>
-        </Modal>
-      ) : null}
       {pdfBusy ? (
         <Modal
           title="Preparando tu documento"
-          onClose={() => {}}
-          closable={false}
+          onClose={() => pdfAbort.current?.abort()}
         >
           <div className="pdf-loading" role="status">
             <div className="spinner" />
-            <p>Maquetando las páginas y preparando el PDF…</p>
+            <p>{pdfProgress}</p>
             <small>Todo ocurre en este ordenador.</small>
           </div>
         </Modal>
