@@ -1,3 +1,5 @@
+import PagesNotice from "./PagesNotice.js";
+import { isStaticSite, downloadUrl } from "./deployment.js";
 import ScholarlyPanel from "./ScholarlyPanel.js";
 import { referenceContext } from "../scholarly/model.js";
 import { ensureBlockIds } from "../editor/references.js";
@@ -47,6 +49,7 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
   );
   const [error, setError] = useState("");
   const [editorError, setEditorError] = useState("");
+  const [pdfHelp, setPdfHelp] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfInfo, setPdfInfo] = useState<{
     pages: number;
@@ -98,6 +101,10 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
     [],
   );
   async function pdf(showPreview: boolean) {
+    if (isStaticSite) {
+      setPdfHelp(true);
+      return;
+    }
     setError("");
     if (editorError) {
       setError(editorError);
@@ -134,6 +141,7 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
       data-orientation={resolveStyle(project.presentation).orientation}
       style={styleVariables(project.presentation) as CSSProperties}
     >
+      <PagesNotice />
       <header className="workspace-header">
         <button
           className="button back-button"
@@ -447,6 +455,42 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
           />
         ) : null}
       </div>
+      {pdfHelp ? (
+        <Modal
+          title="PDF en la aplicación local"
+          onClose={() => setPdfHelp(false)}
+        >
+          <p className="modal-description">
+            GitHub Pages aloja el editor. La vista previa paginada y la
+            exportación PDF utilizan Chromium en tu ordenador.
+          </p>
+          <ol className="pdf-local-steps">
+            <li>Descarga una copia editable de este documento.</li>
+            <li>Instala y abre la aplicación local en 127.0.0.1:4173.</li>
+            <li>Importa la copia y utiliza Vista previa o Exportar PDF.</li>
+          </ol>
+          <p className="modal-description">
+            La biblioteca de esta web y la local son independientes. Importar la
+            copia conserva contenido, imágenes, gráficas, referencias y estilos.
+          </p>
+          <div className="modal-actions">
+            <a
+              className="button secondary"
+              href={downloadUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Descargar aplicación local
+            </a>
+            <button
+              className="button primary"
+              onClick={() => downloadBackup(session.current)}
+            >
+              Descargar copia editable
+            </button>
+          </div>
+        </Modal>
+      ) : null}
       {pdfBusy ? (
         <Modal
           title="Preparando tu documento"

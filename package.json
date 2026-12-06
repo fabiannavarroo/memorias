@@ -1,6 +1,6 @@
 {
   "name": "memorias-local",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "type": "module",
   "description": "Editor académico local con bibliografía, referencias e índice paginado",
@@ -32,7 +32,9 @@
     "doctor": "node scripts/doctor.mjs",
     "dist:local": "npm run build && npm run licenses && node scripts/distribute.mjs",
     "test:distribution": "tsx scripts/test-distribution.ts",
-    "pdf:validate:distribution": "python3 scripts/inspect_phase7_pdf.py"
+    "pdf:validate:distribution": "python3 scripts/inspect_phase7_pdf.py",
+    "build:pages": "npm run check && vite build --mode pages --outDir pages-dist && node scripts/pages-notices.mjs",
+    "test:pages": "tsx scripts/test-pages.ts"
   },
   "dependencies": {
     "@fontsource/libertinus-serif": "5.3.0",

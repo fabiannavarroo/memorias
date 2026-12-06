@@ -1,3 +1,4 @@
+import PagesNotice from "./PagesNotice.js";
 import { assertLogoDecodes } from "../transfer/logo.js";
 import {
   DEFAULT_PRESENTATION,
@@ -235,6 +236,7 @@ export default function Dashboard({
         <div className="sidebar-foot">Hecho para concentrarte.</div>
       </aside>
       <main className="library-main">
+        <PagesNotice />
         <header className="library-top">
           <span className="breadcrumb">
             Mi espacio <span>/</span> {trash ? "Papelera" : "Documentos"}

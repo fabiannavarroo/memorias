@@ -4,6 +4,15 @@
 
 Incluye una biblioteca de documentos, editor visual React/Tiptap, guardado automático en IndexedDB, papelera recuperable, copias editables y PDF A4 generado con Chromium local. Incluye las seis universidades públicas de Madrid, tres portadas, tres plantillas académicas y personalización visual de estilos independiente del contenido. Añade fórmulas visuales, tablas, CSV/Excel, imágenes locales, gráficas editables, bibliografía, referencias cruzadas e índice paginado.
 
+## Web y descargas
+
+- **[Abrir Memorias en GitHub Pages](https://fabiannavarroo.github.io/memorias/)**: edición y guardado en tu navegador.
+- **[Descargar la aplicación local](https://github.com/fabiannavarroo/memorias/releases/latest)**: incluye el servicio de exportación PDF con Chromium.
+
+Pages no ejecuta Node. Para generar PDF o su vista previa, descarga una copia editable desde la web e impórtala en la aplicación local. Ambas bibliotecas son independientes. El contenido de los documentos no se envía a GitHub.
+
+[Publicación y comprobaciones](docs/publicacion.md).
+
 ## Abrir la aplicación
 
 Con el servidor arrancado, abre **[Memorias en este ordenador](http://127.0.0.1:4173)**.
@@ -12,7 +21,7 @@ Usa siempre la misma dirección, navegador y perfil. Los documentos pertenecen a
 
 ## Instalar y arrancar
 
-Descarga o copia el paquete local `release/memorias-local-0.7.0.tar.gz`, extrae **toda la carpeta** y abre una terminal dentro. Requiere Node.js 24 o superior y npm:
+Descarga o copia el paquete local `release/memorias-local-0.7.1.tar.gz`, extrae **toda la carpeta** y abre una terminal dentro. Requiere Node.js 24 o superior y npm:
 
 ```sh
 npm ci --omit=dev
@@ -226,6 +235,6 @@ Esta fase está probada en macOS con Chromium y en una ventana de 390 px de anch
 
 Las auditorías completa y de producción de fase 7, del 5 de diciembre de 2026, devuelven cero avisos conocidos. La lectura local de destinos PDF añade pdf-lib; los detalles y avisos están en `docs/licencias.md`. Los informes anteriores se mantienen como históricos. La versión compilada servida con `npm start` no utiliza Vite.
 
-**Fase 7 completada.** La distribución queda preparada localmente; no se ha publicado ni desplegado.
+**Fase 7 completada.** La distribución local está preparada. La publicación posterior en GitHub y Pages está documentada en `docs/publicacion.md`.
 
 Resultados y comandos reproducibles: [informe de calidad y estabilidad](docs/fase-6-resultados.md). Se corrigieron la cola de guardado, el cortado/pegado de elementos académicos, la migración cerca del límite y la separación de cabeceras de tablas. El portapapeles interno conserva los datos y las referencias; al copiar genera nuevos identificadores y actualiza los destinos copiados. Al pegar entre documentos incorpora las fichas citadas sin sobrescribir conflictos. Un destino externo al fragmento queda pendiente de reparación. El pegado inválido conserva el borrador y muestra un aviso.

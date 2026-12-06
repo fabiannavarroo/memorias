@@ -1,7 +1,12 @@
+import { isStaticSite } from "./deployment.js";
 import type { Project } from "../domain/project.js";
 export async function requestPdf(
   project: Project,
 ): Promise<{ blob: Blob; pages: number }> {
+  if (isStaticSite)
+    throw new Error(
+      "El PDF requiere abrir la copia editable en la aplicación local.",
+    );
   let session: Response;
   try {
     session = await fetch("/api/session");
