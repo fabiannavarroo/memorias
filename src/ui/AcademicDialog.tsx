@@ -3,6 +3,7 @@ import { useState, useMemo, useRef, type FormEvent } from "react";
 import type { RichNode } from "../domain/project.js";
 import {
   KIND_LABELS,
+  isPieChart,
   newAcademic,
   equalWidths,
   validateAcademic,
@@ -199,16 +200,29 @@ function ChartFields({
             }
           >
             <option value="line">Líneas</option>
+            <option value="area">Área</option>
             <option value="bar">Barras</option>
+            <option value="barStacked">Barras apiladas</option>
+            <option value="barHorizontal">Barras horizontales</option>
             <option value="scatter">Dispersión</option>
+            <option value="pie">Quesito (sectores)</option>
+            <option value="doughnut">Anillo</option>
           </select>
         </label>
       </div>
-      <p>
-        La primera fila contiene nombres de series. La primera columna es X; las
-        demás son valores Y. Una celda vacía es un dato ausente, nunca cero. Las
-        líneas conservan huecos; la dispersión omite pares incompletos.
-      </p>
+      {isPieChart(data.chartType) ? (
+        <p>
+          La primera columna da el nombre de cada sector y la segunda, su valor.
+          Solo se usa la primera serie y los porcentajes se calculan solos.
+        </p>
+      ) : (
+        <p>
+          La primera fila contiene nombres de series. La primera columna es X;
+          las demás son valores Y. Una celda vacía es un dato ausente, nunca
+          cero. Las líneas conservan huecos; la dispersión omite pares
+          incompletos.
+        </p>
+      )}
       <DataGrid maxColumns={5} value={data.data} onChange={grid} />
       <div className="academic-fields">
         {(

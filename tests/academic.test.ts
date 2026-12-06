@@ -230,3 +230,27 @@ test("Las fórmulas en línea conservan marcas permitidas y los títulos de grá
   const d = { ...demoChart(), title: "<script>sin ejecutar</script>" };
   assert.ok(!academicHtml(d).includes("<script>"));
 });
+test("Los nuevos tipos de gráfica se dibujan y el quesito rechaza valores negativos", () => {
+  for (const chartType of [
+    "area",
+    "barStacked",
+    "barHorizontal",
+    "pie",
+    "doughnut",
+  ] as const)
+    assert.match(academicHtml({ ...demoChart(), chartType }), /<svg/);
+  // Sin el párrafo repetido con los nombres de los ejes.
+  assert.doesNotMatch(academicHtml(demoChart()), /chart-axes/);
+  const pie = {
+    ...demoChart(),
+    chartType: "pie" as const,
+    decimal: "." as const,
+    data: [
+      ["Sector", "Valor"],
+      ["A", "-2"],
+      ["B", "5"],
+    ],
+    colors: ["#233f66"],
+  };
+  assert.throws(() => chartNumbers(pie), /negativos/);
+});

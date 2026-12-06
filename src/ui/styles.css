@@ -2273,12 +2273,6 @@ summary::-webkit-details-marker {
   max-height: 480px;
   overflow: auto;
 }
-.document-theme .chart-axes {
-  font-size: 9pt;
-  text-align: left;
-  text-indent: 0;
-}
-
 .block-node {
   display: flex;
   flex-direction: column;

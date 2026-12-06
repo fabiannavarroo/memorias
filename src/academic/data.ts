@@ -28,7 +28,15 @@ export interface ImageData {
 }
 export interface ChartData {
   kind: "chart";
-  chartType: "line" | "bar" | "scatter";
+  chartType:
+    | "line"
+    | "area"
+    | "bar"
+    | "barStacked"
+    | "barHorizontal"
+    | "scatter"
+    | "pie"
+    | "doughnut";
   title: string;
   caption: string;
   xLabel: string;
@@ -43,6 +51,19 @@ export interface ChartData {
   yScale: "value" | "log";
 }
 export type AcademicData = FormulaData | TableData | ImageData | ChartData;
+export const CHART_TYPES = [
+  "line",
+  "area",
+  "bar",
+  "barStacked",
+  "barHorizontal",
+  "scatter",
+  "pie",
+  "doughnut",
+] as const;
+/** Quesito y anillo usan la primera serie y no tienen ejes. */
+export const isPieChart = (type: ChartData["chartType"]) =>
+  type === "pie" || type === "doughnut";
 export const KIND_LABELS = {
   formula: "Fórmula",
   table: "Tabla",
@@ -137,6 +158,15 @@ export function chartNumbers(d: ChartData): {
     throw Error(
       "La escala logarítmica X necesita una dispersión con valores positivos.",
     );
+  if (isPieChart(d.chartType)) {
+    const values = series[0]!.values;
+    if (values.some((n) => n !== null && n < 0))
+      throw Error("Un gráfico de quesito o anillo no admite valores negativos.");
+    if (!values.some((n) => n !== null && n > 0))
+      throw Error(
+        "Un gráfico de quesito o anillo necesita algún valor mayor que cero en la primera serie.",
+      );
+  }
   return { labels, series, x };
 }
 export function validateAcademic(value: unknown): AcademicData {
@@ -260,7 +290,7 @@ export function validateAcademic(value: unknown): AcademicData {
     throw Error("Colores de gráfica no compatibles.");
   const result: ChartData = {
     kind,
-    chartType: pick(v.chartType, ["line", "bar", "scatter"]),
+    chartType: pick(v.chartType, CHART_TYPES),
     title: stringValue(v.title, 160),
     caption: stringValue(v.caption),
     xLabel: stringValue(v.xLabel, 60),
