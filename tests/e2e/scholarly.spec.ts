@@ -112,9 +112,13 @@ test("Numeración de figuras y tablas y referencias cruzadas se actualizan al re
   await expect(
     page.locator(".reference-node-label").filter({ hasText: "Figura 2" }),
   ).toHaveCount(1);
-  await expect(page.locator(".academic-image figcaption").first()).toHaveText(
-    "Figura 2. Imagen ficticia de ensayo",
+  // El pie de la figura se edita en la hoja, en un campo junto al número.
+  await expect(page.locator(".academic-image figcaption").first()).toContainText(
+    "Figura 2.",
   );
+  await expect(
+    page.getByRole("textbox", { name: "Pie de la figura" }).first(),
+  ).toHaveValue("Imagen ficticia de ensayo");
   // El título de la tabla se edita en la hoja, en un campo del propio pie.
   await expect(page.locator(".academic-table caption").first()).toContainText(
     "Tabla 1.",

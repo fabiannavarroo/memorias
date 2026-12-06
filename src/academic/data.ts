@@ -23,6 +23,8 @@ export interface ImageData {
   caption: string;
   widthPercent: number;
   align: "left" | "center" | "right";
+  /** Alineación del pie; si falta, se centra. */
+  captionAlign?: "left" | "center" | "right";
 }
 export interface ChartData {
   kind: "chart";
@@ -145,7 +147,15 @@ export function validateAcademic(value: unknown): AcademicData {
   const allowed = {
     formula: ["kind", "latex", "display", "structure"],
     table: ["kind", "title", "caption", "cells", "header", "widths", "aligns"],
-    image: ["kind", "image", "alt", "caption", "widthPercent", "align"],
+    image: [
+      "kind",
+      "image",
+      "alt",
+      "caption",
+      "widthPercent",
+      "align",
+      "captionAlign",
+    ],
     chart: [
       "kind",
       "chartType",
@@ -209,6 +219,9 @@ export function validateAcademic(value: unknown): AcademicData {
       caption: stringValue(v.caption),
       widthPercent: num(v.widthPercent, 10, 100),
       align: pick(v.align, ["left", "center", "right"]),
+      ...(v.captionAlign !== undefined
+        ? { captionAlign: pick(v.captionAlign, ["left", "center", "right"]) }
+        : {}),
     };
   }
   if (kind === "table") {

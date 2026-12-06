@@ -342,7 +342,13 @@ export function browserDefinition(
     if (data.kind === "image" || data.kind === "chart") {
       const label = [prefix, data.caption].filter(Boolean).join(" ");
       const cap: Content = label
-        ? { ...caption(label), id: anchor }
+        ? {
+            ...caption(label),
+            id: anchor,
+            ...(data.kind === "image"
+              ? { alignment: data.captionAlign ?? "center" }
+              : {}),
+          }
         : { text: "\u200B", id: anchor, fontSize: 0.01 };
       if (data.kind === "image") {
         const imageWidth = (available * data.widthPercent) / 100;

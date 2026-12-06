@@ -115,7 +115,7 @@ export function academicHtml(input: AcademicData, prefix = ""): string {
       maxSize: 20,
     });
   if (d.kind === "image")
-    return `<figure class="academic-image align-${d.align}" style="width:${d.widthPercent}%"><img src="${d.image.dataUrl}" alt="${e(d.alt)}">${prefix || d.caption ? `<figcaption>${e([prefix, d.caption].filter(Boolean).join(" "))}</figcaption>` : ""}</figure>`;
+    return `<figure class="academic-image align-${d.align}" style="width:${d.widthPercent}%"><img src="${d.image.dataUrl}" alt="${e(d.alt)}">${prefix || d.caption ? `<figcaption style="text-align:${d.captionAlign ?? "center"}">${e([prefix, d.caption].filter(Boolean).join(" "))}</figcaption>` : ""}</figure>`;
   if (d.kind === "chart")
     return `<figure class="academic-chart"><p class="chart-axes">${e([d.xLabel, d.xUnit ? `(${d.xUnit})` : ""].filter(Boolean).join(" "))} · ${e([d.yLabel, d.yUnit ? `(${d.yUnit})` : ""].filter(Boolean).join(" "))}</p>${renderChart(d)}${prefix || d.caption ? `<figcaption>${e([prefix, d.caption].filter(Boolean).join(" "))}</figcaption>` : ""}</figure>`;
   const row = (r: string[], tag: "th" | "td") =>

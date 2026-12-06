@@ -3330,3 +3330,24 @@ summary::-webkit-details-marker {
   border-radius: 1px;
   box-shadow: 0 0 0 1px #0000001f;
 }
+
+/* Pie de figura editable en la hoja; se ajusta al texto escrito. */
+.sheet-input.figure-caption {
+  width: auto;
+  min-width: 8ch;
+  max-width: 100%;
+  field-sizing: content;
+  font-style: inherit;
+}
+.academic-image figcaption {
+  margin-top: 4px;
+}
+.image-align-label {
+  margin: 0 4px 0 2px;
+  font-weight: 600;
+  color: var(--ink-tertiary);
+}
+.image-align + .image-align {
+  border-left: 1px solid var(--rule);
+  padding-left: 6px;
+}

@@ -81,7 +81,7 @@ export default function ImageView({
     const next = clamp(data.widthPercent + step);
     if (next !== data.widthPercent) update({ widthPercent: next });
   }
-  const label = [prefix, data.caption].filter(Boolean).join(" ");
+  const captionAlign = data.captionAlign ?? "center";
   return (
     <figure
       ref={figure}
@@ -102,6 +102,7 @@ export default function ImageView({
           ⠿
         </span>
         <span className="image-align" role="group" aria-label="Alineación">
+          <span className="image-align-label">Imagen</span>
           {ALIGNS.map(([value, name]) => (
             <button
               key={value}
@@ -113,15 +114,21 @@ export default function ImageView({
             </button>
           ))}
         </span>
-        <label>
-          Pie
-          <input
-            maxLength={500}
-            value={data.caption}
-            placeholder="Sin pie"
-            onChange={(e) => update({ caption: e.target.value })}
-          />
-        </label>
+        <span className="image-align" role="group" aria-label="Alineación del pie">
+          <span className="image-align-label">Pie</span>
+          {ALIGNS.map(([value, name]) => (
+            <button
+              key={value}
+              type="button"
+              aria-label={`Pie: ${name.toLowerCase()}`}
+              title={`Alinear el pie: ${name.toLowerCase()}`}
+              aria-pressed={captionAlign === value}
+              onClick={() => update({ captionAlign: value })}
+            >
+              {name}
+            </button>
+          ))}
+        </span>
         <label>
           Texto alternativo
           <input
@@ -184,7 +191,19 @@ export default function ImageView({
         ))}
         {live !== null ? <span className="image-size">{live} %</span> : null}
       </div>
-      {label ? <figcaption>{label}</figcaption> : null}
+      {/* El pie se escribe directamente en la hoja, como en un procesador de textos. */}
+      <figcaption style={{ textAlign: captionAlign }}>
+        {prefix ? <span className="figure-prefix">{prefix} </span> : null}
+        <input
+          className="sheet-input figure-caption"
+          aria-label="Pie de la figura"
+          placeholder="Escribe el pie de la figura"
+          maxLength={500}
+          size={Math.max(8, Math.min(60, data.caption.length + 1))}
+          value={data.caption}
+          onChange={(e) => update({ caption: e.target.value })}
+        />
+      </figcaption>
     </figure>
   );
 }
