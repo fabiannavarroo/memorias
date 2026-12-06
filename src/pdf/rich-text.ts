@@ -1,0 +1,87 @@
+import { blockAnchor, renderReference } from "../scholarly/render.js";
+import type { ReferenceContext } from "../scholarly/model.js";
+import { academicHtml } from "../academic/render.js";
+import type { RichNode } from "../domain/project.js";
+// Kept independent from Tiptap and the DOM: only validated nodes reach this renderer.
+const escape = (value: string) =>
+  value.replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ] ?? c,
+  );
+function marked(value: string, node: RichNode): string {
+  for (const mark of node.marks ?? []) {
+    if (mark.type === "link")
+      value = `<a href="${escape(mark.attrs!.href)}" rel="noopener noreferrer">${value}</a>`;
+    else {
+      const tag = {
+        bold: "strong",
+        italic: "em",
+        underline: "u",
+        strike: "s",
+        code: "code",
+      }[mark.type];
+      value = `<${tag}>${value}</${tag}>`;
+    }
+  }
+  return value;
+}
+export function renderRichText(
+  node: RichNode,
+  context?: ReferenceContext,
+  path: number[] = [],
+): string {
+  const body =
+    node.content
+      ?.map((child, i) => renderRichText(child, context, [...path, i]))
+      .join("") ?? "";
+  const key = node.attrs?.id ?? `path-${path.join("-")}`;
+  const id =
+    context || node.attrs?.id
+      ? ` id="${escape(context ? blockAnchor(key) : key)}"`
+      : "";
+  const align = node.attrs?.textAlign
+    ? ` style="text-align:${node.attrs.textAlign}"`
+    : "";
+  switch (node.type) {
+    case "citation":
+    case "crossReference":
+      return context
+        ? marked(renderReference(node, context), node)
+        : "[Referencia]";
+    case "academicBlock":
+      return `<div${id} class="academic-object" data-kind="${node.attrs!.data!.kind}">${academicHtml(node.attrs!.data!, context?.byId.get(key)?.prefix ?? "")}</div>`;
+    case "inlineFormula":
+      return marked(
+        `<span${id} class="academic-inline">${academicHtml(node.attrs!.data!)}</span>`,
+        node,
+      );
+    case "doc":
+      return body;
+    case "text": {
+      return marked(escape(node.text ?? ""), node);
+    }
+    case "paragraph":
+      return `<p${id}${align}>${body || "<br>"}</p>`;
+    case "heading":
+      return `<h${node.attrs!.level}${id}${align}>${context?.headings.get(key) ? `<span class="section-number">${context.headings.get(key)} </span>` : ""}${body}</h${node.attrs!.level}>`;
+    case "bulletList":
+      return `<ul${id}>${body}</ul>`;
+    case "orderedList":
+      return `<ol${id} start="${node.attrs?.start ?? 1}"${node.attrs?.type ? ` type="${escape(node.attrs.type)}"` : ""}>${body}</ol>`;
+    case "listItem":
+      return `<li${id}>${body}</li>`;
+    case "blockquote":
+      return `<blockquote${id}>${body}</blockquote>`;
+    case "codeBlock":
+      return `<pre${id}><code>${body}</code></pre>`;
+    case "hardBreak":
+      return "<br>";
+    case "horizontalRule":
+      return "<hr>";
+    case "pageBreak":
+      return '<div class="page-break"></div>';
+  }
+}

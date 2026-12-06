@@ -1,0 +1,4 @@
+# Solo inspección de calidad. No interviene en la exportación TypeScript.
+pypdf==6.21.4
+pdfplumber==0.11.9
+Pillow==13.0.0

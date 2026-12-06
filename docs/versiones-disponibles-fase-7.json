@@ -1,0 +1,100 @@
+{
+  "@playwright/test": {
+    "current": "1.65.1",
+    "wanted": "1.65.1",
+    "latest": "1.65.2",
+    "dependent": "memorias",
+    "location": "node_modules/@playwright/test"
+  },
+  "@tiptap/core": {
+    "current": "3.34.0",
+    "wanted": "3.34.0",
+    "latest": "3.35.1",
+    "dependent": "memorias",
+    "location": "node_modules/@tiptap/core"
+  },
+  "@tiptap/extension-placeholder": {
+    "current": "3.34.0",
+    "wanted": "3.34.0",
+    "latest": "3.35.1",
+    "dependent": "memorias",
+    "location": "node_modules/@tiptap/extension-placeholder"
+  },
+  "@tiptap/extension-text-align": {
+    "current": "3.34.0",
+    "wanted": "3.34.0",
+    "latest": "3.35.1",
+    "dependent": "memorias",
+    "location": "node_modules/@tiptap/extension-text-align"
+  },
+  "@tiptap/pm": {
+    "current": "3.34.0",
+    "wanted": "3.34.0",
+    "latest": "3.35.1",
+    "dependent": "memorias",
+    "location": "node_modules/@tiptap/pm"
+  },
+  "@tiptap/react": {
+    "current": "3.34.0",
+    "wanted": "3.34.0",
+    "latest": "3.35.1",
+    "dependent": "memorias",
+    "location": "node_modules/@tiptap/react"
+  },
+  "@tiptap/starter-kit": {
+    "current": "3.34.0",
+    "wanted": "3.34.0",
+    "latest": "3.35.1",
+    "dependent": "memorias",
+    "location": "node_modules/@tiptap/starter-kit"
+  },
+  "@types/node": {
+    "current": "26.6.6",
+    "wanted": "26.6.6",
+    "latest": "26.6.11",
+    "dependent": "memorias",
+    "location": "node_modules/@types/node"
+  },
+  "@types/react": {
+    "current": "19.3.0",
+    "wanted": "19.3.0",
+    "latest": "19.3.3",
+    "dependent": "memorias",
+    "location": "node_modules/@types/react"
+  },
+  "@vitejs/plugin-react": {
+    "current": "6.3.0",
+    "wanted": "6.3.0",
+    "latest": "6.3.1",
+    "dependent": "memorias",
+    "location": "node_modules/@vitejs/plugin-react"
+  },
+  "fake-indexeddb": {
+    "current": "6.2.8",
+    "wanted": "6.2.8",
+    "latest": "6.2.9",
+    "dependent": "memorias",
+    "location": "node_modules/fake-indexeddb"
+  },
+  "playwright": {
+    "current": "1.65.1",
+    "wanted": "1.65.1",
+    "latest": "1.65.2",
+    "dependent": "memorias",
+    "location": "node_modules/playwright"
+  },
+  "prettier": {
+    "current": "3.10.1",
+    "wanted": "3.10.1",
+    "latest": "3.10.2",
+    "dependent": "memorias",
+    "location": "node_modules/prettier"
+  },
+  "vite": {
+    "current": "8.3.8",
+    "wanted": "8.3.8",
+    "latest": "8.4.1",
+    "dependent": "memorias",
+    "location": "node_modules/vite"
+  }
+}

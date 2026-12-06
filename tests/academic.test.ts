@@ -1,0 +1,232 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import "fake-indexeddb/auto";
+import { validateContent, validateProject } from "../src/domain/project.js";
+import { validateAcademic, chartNumbers } from "../src/academic/data.js";
+import { parseDelimited } from "../src/academic/delimited.js";
+import { academicHtml } from "../src/academic/render.js";
+import { exportBackup, importBackup } from "../src/transfer/backup.js";
+import {
+  ProjectDatabase,
+  LocalRepository,
+} from "../src/persistence/repository.js";
+import { academicFixture, demoChart } from "./academic-fixture.js";
+
+test("Los elementos académicos se guardan y recuperan con sus datos exactos y copias independientes", async () => {
+  const p = academicFixture(),
+    repo = new LocalRepository(
+      new ProjectDatabase(`academic-${crypto.randomUUID()}`),
+    );
+  try {
+    await repo.create(p);
+    const loaded = await repo.get(p.id);
+    assert.deepEqual(loaded.content, p.content);
+    const decoded = importBackup(exportBackup(loaded));
+    assert.deepEqual(decoded.content, p.content);
+    assert.notEqual(decoded.id, p.id);
+    assert.equal(decoded.schemaVersion, 6);
+  } finally {
+    await repo.db.delete();
+  }
+});
+test("CSV y Excel conservan comillas, saltos, vacíos, caracteres y fórmulas como texto", () => {
+  assert.deepEqual(
+    parseDelimited(
+      '\uFEFFNombre;Valor\r\n"A; B";"1,25"\r\n"dos\nfilas";"comilla ""doble"""\r\n=SUMA(A1:A2);\r\n',
+      ";",
+    ),
+    [
+      ["Nombre", "Valor"],
+      ["A; B", "1,25"],
+      ["dos\nfilas", 'comilla "doble"'],
+      ["=SUMA(A1:A2)", ""],
+    ],
+  );
+  assert.deepEqual(parseDelimited("A\tB\n1\t\n2\t3", "\t"), [
+    ["A", "B"],
+    ["1", ""],
+    ["2", "3"],
+  ]);
+  for (const source of ["a;b\n1", '"sin cerrar;a', '"a"extra;b', 'a"b;c'])
+    assert.throws(() => parseDelimited(source, ";"));
+  assert.throws(() => parseDelimited("a\n".repeat(203), ";"));
+});
+test("Las gráficas mantienen ausencias y exigen separador decimal explícito y escalas válidas", () => {
+  const d = demoChart();
+  assert.deepEqual(chartNumbers(d).series[0]?.values, [2, null, 6, 8]);
+  const comma = {
+    ...d,
+    decimal: "," as const,
+    data: [
+      ["X", "A"],
+      ["1", "1,25"],
+      ["2", ""],
+    ],
+    colors: ["#233f66"],
+  };
+  assert.deepEqual(chartNumbers(comma).series[0]?.values, [1.25, null]);
+  assert.throws(() => chartNumbers({ ...comma, decimal: "." }));
+  assert.throws(() =>
+    validateAcademic({
+      ...d,
+      yScale: "log",
+      data: [
+        ["X", "A", "B"],
+        ["1", "0", "2"],
+      ],
+    }),
+  );
+  assert.throws(() =>
+    validateAcademic({
+      ...d,
+      data: [
+        ["X", "A"],
+        ["1", "=2+2"],
+      ],
+      colors: ["#233f66"],
+    }),
+  );
+  const scatter = chartNumbers(demoChart("scatter"));
+  assert.equal(scatter.x[1], 2);
+  assert.equal(scatter.series[0]?.values[1], null);
+});
+test("La validación rechaza nodos académicos incompletos, recursos remotos y datos enormes", () => {
+  for (const data of [
+    {
+      kind: "image",
+      image: { name: "x", dataUrl: "https://example.org/a.png" },
+      alt: "",
+      caption: "",
+      widthPercent: 50,
+      align: "center",
+    },
+    {
+      kind: "formula",
+      latex: "\\includegraphics{https://example.org/x}",
+      display: true,
+    },
+    {
+      kind: "table",
+      title: "",
+      caption: "",
+      cells: [["a", "b"]],
+      header: true,
+      widths: [100],
+      aligns: ["left"],
+    },
+    { ...demoChart(), colors: ["red", "blue"] },
+  ])
+    assert.throws(() => validateAcademic(data));
+  assert.throws(() =>
+    validateContent({
+      type: "doc",
+      content: [
+        {
+          type: "academicBlock",
+          attrs: { data: { kind: "formula", latex: "x", display: false } },
+        },
+      ],
+    }),
+  );
+  const p = academicFixture();
+  const v = structuredClone(p);
+  v.content.content![0]!.attrs = { id: "bad", data: demoChart() };
+  assert.throws(() => validateProject(v));
+});
+test("La representación escapa tablas y pies y produce matemáticas y gráficas vectoriales", () => {
+  const p = academicFixture(),
+    table = p.content.content![3]!.attrs!.data!;
+  if (table.kind !== "table") throw Error("fixture");
+  table.cells[1]![0] = "<script>no</script>";
+  const html = academicHtml(table);
+  assert.ok(html.includes("&lt;script&gt;"));
+  assert.ok(html.includes("<thead>"));
+  assert.ok(!html.includes("<script>"));
+  assert.ok(
+    academicHtml({
+      kind: "formula",
+      latex: "\\frac{a}{b}",
+      display: true,
+    }).includes("katex"),
+  );
+  assert.throws(() =>
+    academicHtml({
+      kind: "formula",
+      latex: "\\comandoInexistente{",
+      display: true,
+    }),
+  );
+  for (const type of ["line", "bar", "scatter"] as const) {
+    const svg = academicHtml(demoChart(type));
+    assert.ok(svg.includes("<svg"));
+    assert.ok(!svg.includes("<script"));
+    assert.ok(!svg.includes("<image"));
+  }
+});
+test("Los documentos de fase 3 se migran sin reescribir y se respaldan antes de guardar", async () => {
+  const repo = new LocalRepository(
+    new ProjectDatabase(`phase4-migrate-${crypto.randomUUID()}`),
+  );
+  const p = academicFixture();
+  p.content = {
+    type: "doc",
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "Anterior" }] },
+    ],
+  };
+  const old = {
+    ...Object.fromEntries(
+      Object.entries(p).filter(([key]) => key !== "scholarly"),
+    ),
+    schemaVersion: 4,
+  };
+  try {
+    await repo.db.table("documents").add(old);
+    const loaded = await repo.get(p.id);
+    assert.equal(Number((await repo.db.documents.get(p.id))?.schemaVersion), 4);
+    await repo.save(loaded, 0);
+    assert.deepEqual(
+      (await repo.db.legacyBackups.get(`${p.id}:4`))?.original,
+      old,
+    );
+    assert.deepEqual(
+      importBackup(
+        JSON.stringify({
+          format: "memorias-project",
+          formatVersion: 3,
+          project: old,
+        }),
+      ).content,
+      p.content,
+    );
+  } finally {
+    await repo.db.delete();
+  }
+});
+
+test("Las fórmulas en línea conservan marcas permitidas y los títulos de gráfica son texto seguro", () => {
+  const content = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          {
+            type: "inlineFormula",
+            attrs: {
+              id: "math-marked",
+              data: { kind: "formula", latex: "x^2", display: false },
+            },
+            marks: [{ type: "bold" }],
+          },
+        ],
+      },
+    ],
+  };
+  assert.equal(
+    validateContent(content).content?.[0]?.content?.[0]?.marks?.[0]?.type,
+    "bold",
+  );
+  const d = { ...demoChart(), title: "<script>sin ejecutar</script>" };
+  assert.ok(!academicHtml(d).includes("<script>"));
+});

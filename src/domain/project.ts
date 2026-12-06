@@ -1,0 +1,557 @@
+import {
+  defaultScholarly,
+  validateScholarly,
+  validId,
+  type ScholarlySettings,
+} from "../scholarly/model.js";
+import { validateAcademic, type AcademicData } from "../academic/data.js";
+import { validateStyle } from "../templates/style.js";
+import {
+  DEFAULT_PRESENTATION,
+  isTemplateId,
+  isCoverId,
+  type Presentation,
+} from "../templates/catalog.js";
+import {
+  isInstitutionId,
+  type InstitutionId,
+} from "../institutions/catalog.js";
+import { isLocalLogo, type LocalLogo } from "./logo.js";
+export type NodeKind =
+  | "citation"
+  | "crossReference"
+  | "academicBlock"
+  | "inlineFormula"
+  | "doc"
+  | "paragraph"
+  | "heading"
+  | "text"
+  | "bulletList"
+  | "orderedList"
+  | "listItem"
+  | "blockquote"
+  | "codeBlock"
+  | "hardBreak"
+  | "horizontalRule"
+  | "pageBreak";
+export type Alignment = "left" | "center" | "right" | "justify";
+export interface RichNode {
+  type: NodeKind;
+  text?: string;
+  content?: RichNode[];
+  attrs?: {
+    data?: AcademicData;
+    referenceId?: string;
+    targetId?: string;
+    locator?: string;
+    id?: string | null;
+    level?: number;
+    textAlign?: Alignment | null;
+    start?: number;
+    language?: string | null;
+    type?: string | null;
+  };
+  marks?: {
+    type: "bold" | "italic" | "underline" | "strike" | "code" | "link";
+    attrs?: {
+      href: string;
+      target?: string | null;
+      rel?: string | null;
+      class?: string | null;
+    };
+  }[];
+}
+export interface Project {
+  schemaVersion: 6;
+  scholarly: ScholarlySettings;
+  institutionId: InstitutionId;
+  presentation: Presentation;
+  id: string;
+  revision: number;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  cover: {
+    institution: string;
+    school: string;
+    author: string;
+    tutor: string;
+    subtitle: string;
+    date: string;
+    degree: string;
+    subject: string;
+    studentId: string;
+    group: string;
+    academicYear: string;
+    logo: LocalLogo | null;
+  };
+  content: RichNode;
+}
+export const MAX_PROJECT_BYTES = 8 * 1024 * 1024;
+export class ValidationError extends Error {}
+const fail = (): never => {
+  throw new ValidationError(
+    "El archivo no es una copia compatible o contiene datos no permitidos.",
+  );
+};
+const object = (value: unknown): Record<string, unknown> => {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    return fail();
+  return value as Record<string, unknown>;
+};
+const keys = (value: Record<string, unknown>, allowed: string[]): void => {
+  if (Object.keys(value).some((k) => !allowed.includes(k))) fail();
+};
+const text = (value: unknown, max: number): string =>
+  typeof value === "string" &&
+  value.length <= max &&
+  !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)
+    ? value
+    : fail();
+const date = (value: unknown): string => {
+  const s = text(value, 40);
+  if (!/^\d{4}-\d\d-\d\dT/.test(s) || !Number.isFinite(Date.parse(s))) fail();
+  return s;
+};
+export const safeLink = (value: string): boolean => {
+  try {
+    return (
+      value.length <= 2048 &&
+      !/[\s\u0000-\u001f]/.test(value) &&
+      ["https:", "http:", "mailto:"].includes(new URL(value).protocol)
+    );
+  } catch {
+    return false;
+  }
+};
+const allowedChildren: Record<NodeKind, NodeKind[]> = {
+  citation: [],
+  crossReference: [],
+  academicBlock: [],
+  inlineFormula: [],
+  doc: [
+    "academicBlock",
+    "paragraph",
+    "heading",
+    "bulletList",
+    "orderedList",
+    "blockquote",
+    "codeBlock",
+    "horizontalRule",
+    "pageBreak",
+  ],
+  paragraph: [
+    "text",
+    "hardBreak",
+    "inlineFormula",
+    "citation",
+    "crossReference",
+  ],
+  heading: ["text", "hardBreak", "inlineFormula", "citation", "crossReference"],
+  text: [],
+  bulletList: ["listItem"],
+  orderedList: ["listItem"],
+  listItem: [
+    "paragraph",
+    "academicBlock",
+    "bulletList",
+    "orderedList",
+    "blockquote",
+    "codeBlock",
+  ],
+  blockquote: [
+    "academicBlock",
+    "paragraph",
+    "heading",
+    "bulletList",
+    "orderedList",
+    "codeBlock",
+  ],
+  codeBlock: ["text"],
+  hardBreak: [],
+  horizontalRule: [],
+  pageBreak: [],
+};
+export function validateContent(input: unknown): RichNode {
+  let count = 0;
+  let characters = 0;
+  let academicCount = 0;
+  const ids = new Set<string>();
+  function parse(value: unknown, depth: number): RichNode {
+    if (depth > 24 || ++count > 30_000) return fail();
+    const raw = object(value);
+    keys(raw, ["type", "text", "content", "attrs", "marks"]);
+    if (
+      typeof raw.type !== "string" ||
+      !Object.hasOwn(allowedChildren, raw.type)
+    )
+      return fail();
+    const kind = raw.type as NodeKind;
+    const node: RichNode = { type: kind };
+    if (kind === "text") {
+      node.text = text(raw.text, 300_000);
+      characters += node.text.length;
+      if (!node.text || characters > 1_000_000 || raw.content !== undefined)
+        return fail();
+    } else if (raw.text !== undefined) return fail();
+    if (raw.attrs !== undefined) {
+      const attrs = object(raw.attrs);
+      const allowed = [
+        "citation",
+        "crossReference",
+        "academicBlock",
+        "inlineFormula",
+        "paragraph",
+        "heading",
+        "blockquote",
+        "codeBlock",
+        "bulletList",
+        "orderedList",
+        "listItem",
+        "horizontalRule",
+        "pageBreak",
+      ].includes(kind)
+        ? ["id"]
+        : [];
+      if (kind === "paragraph" || kind === "heading") allowed.push("textAlign");
+      if (kind === "academicBlock" || kind === "inlineFormula")
+        allowed.push("data");
+      if (kind === "citation") allowed.push("referenceId", "locator");
+      if (kind === "crossReference") allowed.push("targetId");
+      if (kind === "heading") allowed.push("level");
+      if (kind === "orderedList") allowed.push("start", "type");
+      if (kind === "codeBlock") allowed.push("language");
+      keys(attrs, allowed);
+      node.attrs = {};
+      for (const field of ["referenceId", "targetId"] as const) {
+        if (attrs[field] !== undefined) {
+          if (!validId(attrs[field])) return fail();
+          node.attrs[field] = attrs[field];
+        }
+      }
+      if (attrs.locator !== undefined)
+        node.attrs.locator = text(attrs.locator, 80);
+      if (attrs.data !== undefined) {
+        if (++academicCount > 100) return fail();
+        try {
+          node.attrs.data = validateAcademic(attrs.data);
+        } catch {
+          return fail();
+        }
+        if (
+          (kind === "inlineFormula" &&
+            (node.attrs.data.kind !== "formula" || node.attrs.data.display)) ||
+          (kind === "academicBlock" &&
+            node.attrs.data.kind === "formula" &&
+            !node.attrs.data.display)
+        )
+          return fail();
+      }
+      if (attrs.id !== undefined) {
+        if (attrs.id === null) node.attrs.id = null;
+        else {
+          const id = text(attrs.id, 80);
+          if (!/^[a-zA-Z0-9_-]+$/.test(id) || ids.has(id)) return fail();
+          ids.add(id);
+          node.attrs.id = id;
+        }
+      }
+      if (attrs.textAlign !== undefined) {
+        if (
+          attrs.textAlign !== null &&
+          !["left", "center", "right", "justify"].includes(
+            String(attrs.textAlign),
+          )
+        )
+          return fail();
+        node.attrs.textAlign = attrs.textAlign as Alignment | null;
+      }
+      if (attrs.level !== undefined) {
+        if (
+          ![1, 2, 3].includes(Number(attrs.level)) ||
+          typeof attrs.level !== "number"
+        )
+          return fail();
+        node.attrs.level = attrs.level;
+      }
+      if (attrs.start !== undefined) {
+        if (
+          !Number.isInteger(attrs.start) ||
+          Number(attrs.start) < 1 ||
+          Number(attrs.start) > 10000
+        )
+          return fail();
+        node.attrs.start = Number(attrs.start);
+      }
+      if (attrs.type !== undefined) {
+        if (
+          attrs.type !== null &&
+          !["1", "a", "A", "i", "I"].includes(String(attrs.type))
+        )
+          return fail();
+        node.attrs.type = attrs.type as string | null;
+      }
+      if (attrs.language !== undefined)
+        node.attrs.language =
+          attrs.language === null ? null : text(attrs.language, 40);
+    }
+    if (
+      ["academicBlock", "inlineFormula"].includes(kind) &&
+      (!node.attrs?.data ||
+        raw.content !== undefined ||
+        (kind === "academicBlock" && raw.marks !== undefined))
+    )
+      return fail();
+    if (
+      (kind === "citation" && !node.attrs?.referenceId) ||
+      (kind === "crossReference" && !node.attrs?.targetId)
+    )
+      return fail();
+    if (
+      ["citation", "crossReference"].includes(kind) &&
+      raw.content !== undefined
+    )
+      return fail();
+    if (kind === "heading" && !node.attrs?.level) return fail();
+    if (raw.marks !== undefined) {
+      if (
+        !["text", "inlineFormula", "citation", "crossReference"].includes(
+          kind,
+        ) ||
+        !Array.isArray(raw.marks) ||
+        raw.marks.length > 6
+      )
+        return fail();
+      const seen = new Set<string>();
+      node.marks = raw.marks.map((mark) => {
+        const m = object(mark);
+        keys(m, ["type", "attrs"]);
+        if (
+          !["bold", "italic", "underline", "strike", "code", "link"].includes(
+            String(m.type),
+          ) ||
+          seen.has(String(m.type))
+        )
+          return fail();
+        seen.add(String(m.type));
+        if (m.type === "link") {
+          const a = object(m.attrs);
+          keys(a, ["href", "target", "rel", "class"]);
+          const href = text(a.href, 2048);
+          if (!safeLink(href)) return fail();
+          return {
+            type: "link" as const,
+            attrs: {
+              href,
+              target: "_blank",
+              rel: "noopener noreferrer",
+              class: null,
+            },
+          };
+        }
+        if (m.attrs !== undefined && Object.keys(object(m.attrs)).length)
+          return fail();
+        return {
+          type: m.type as "bold" | "italic" | "underline" | "strike" | "code",
+        };
+      });
+    }
+    if (raw.content !== undefined) {
+      if (!Array.isArray(raw.content) || raw.content.length > 20_000)
+        return fail();
+      node.content = raw.content.map((child) => parse(child, depth + 1));
+      if (
+        node.content.some(
+          (child) => !allowedChildren[kind].includes(child.type),
+        )
+      )
+        return fail();
+    }
+    if (
+      ["doc", "bulletList", "orderedList", "listItem", "blockquote"].includes(
+        kind,
+      ) &&
+      !node.content?.length
+    )
+      return fail();
+    if (kind === "listItem" && node.content?.[0]?.type !== "paragraph")
+      return fail();
+    return node;
+  }
+  const root = parse(input, 0);
+  if (root.type !== "doc") return fail();
+  return root;
+}
+export function validateProject(value: unknown): Project {
+  const p = object(value);
+  keys(p, [
+    "schemaVersion",
+    "id",
+    "revision",
+    "title",
+    "createdAt",
+    "updatedAt",
+    "deletedAt",
+    "cover",
+    "content",
+    ...(p.schemaVersion === 6 ? ["scholarly"] : []),
+    ...([3, 4, 5, 6].includes(Number(p.schemaVersion))
+      ? ["institutionId", "presentation"]
+      : []),
+  ]);
+  if (
+    ![2, 3, 4, 5, 6].includes(Number(p.schemaVersion)) ||
+    typeof p.schemaVersion !== "number" ||
+    !Number.isSafeInteger(p.revision) ||
+    Number(p.revision) < 0
+  )
+    return fail();
+  const id = text(p.id, 80);
+  if (!/^[a-zA-Z0-9_-]+$/.test(id)) return fail();
+  const cover = object(p.cover);
+  keys(cover, [
+    "institution",
+    "school",
+    "author",
+    "tutor",
+    "subtitle",
+    "date",
+    ...([3, 4, 5, 6].includes(Number(p.schemaVersion))
+      ? ["degree", "subject", "studentId", "group", "academicYear", "logo"]
+      : []),
+  ]);
+  let presentation: Presentation = { ...DEFAULT_PRESENTATION };
+  let institutionId: InstitutionId = "custom";
+  if ([3, 4, 5, 6].includes(Number(p.schemaVersion))) {
+    if (!isInstitutionId(p.institutionId)) return fail();
+    institutionId = p.institutionId;
+    const style = object(p.presentation);
+    keys(style, [
+      "templateId",
+      "coverId",
+      ...([4, 5, 6].includes(Number(p.schemaVersion)) ? ["style"] : []),
+    ]);
+    if (!isTemplateId(style.templateId) || !isCoverId(style.coverId))
+      return fail();
+    presentation = { templateId: style.templateId, coverId: style.coverId };
+    if (style.style !== undefined) {
+      try {
+        presentation.style = validateStyle(style.style);
+      } catch {
+        return fail();
+      }
+    }
+    if (cover.logo !== null && !isLocalLogo(cover.logo)) return fail();
+  }
+  const title = text(p.title, 180);
+  if (!title.trim()) return fail();
+  let scholarly = defaultScholarly();
+  if (p.schemaVersion === 6) {
+    try {
+      scholarly = validateScholarly(p.scholarly);
+    } catch (error) {
+      throw new ValidationError(
+        error instanceof Error
+          ? error.message
+          : "La bibliografía no es compatible.",
+      );
+    }
+  }
+  const result: Project = {
+    schemaVersion: 6,
+    scholarly,
+    institutionId,
+    presentation,
+    id,
+    revision: Number(p.revision),
+    title,
+    createdAt: date(p.createdAt),
+    updatedAt: date(p.updatedAt),
+    deletedAt: p.deletedAt === null ? null : date(p.deletedAt),
+    cover: {
+      institution: text(cover.institution, 180),
+      school: text(cover.school, 180),
+      author: text(cover.author, 180),
+      tutor: text(cover.tutor, 180),
+      subtitle: text(cover.subtitle, 240),
+      date: text(cover.date, 80),
+      degree: p.schemaVersion === 2 ? "" : text(cover.degree, 180),
+      subject: p.schemaVersion === 2 ? "" : text(cover.subject, 180),
+      studentId: p.schemaVersion === 2 ? "" : text(cover.studentId, 80),
+      group: p.schemaVersion === 2 ? "" : text(cover.group, 80),
+      academicYear: p.schemaVersion === 2 ? "" : text(cover.academicYear, 80),
+      logo: p.schemaVersion === 2 ? null : (cover.logo as LocalLogo | null),
+    },
+    content: validateContent(p.content),
+  };
+  if (
+    new TextEncoder().encode(JSON.stringify(result)).length >
+    MAX_PROJECT_BYTES - 128
+  )
+    throw new ValidationError(
+      "El documento supera el límite de 8 MB. Reduce su tamaño antes de guardarlo.",
+    );
+  return result;
+}
+export function createProject(
+  title: string,
+  author = "",
+  institution = "",
+): Project {
+  const now = new Date().toISOString();
+  const project = validateProject({
+    schemaVersion: 2,
+    id: crypto.randomUUID(),
+    revision: 0,
+    title: title.trim(),
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+    cover: {
+      institution,
+      school: "",
+      author,
+      tutor: "",
+      subtitle: "",
+      date: new Date().toLocaleDateString("es-ES", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }),
+    },
+    content: {
+      type: "doc",
+      content: [{ type: "paragraph", attrs: { id: crypto.randomUUID() } }],
+    },
+  });
+  return {
+    ...project,
+    scholarly: { ...project.scholarly, numberObjects: true },
+  };
+}
+export function plainText(node: RichNode): string {
+  if (node.attrs?.data) {
+    const d = node.attrs.data;
+    return d.kind === "formula"
+      ? d.latex
+      : d.kind === "table"
+        ? [d.title, ...d.cells.map((r) => r.join(" ")), d.caption].join("\n")
+        : d.kind === "image"
+          ? [d.alt, d.caption].join(" ")
+          : [d.title, d.caption].join(" ");
+  }
+  return (
+    node.text ??
+    node.content
+      ?.map(plainText)
+      .join(
+        ["doc", "blockquote", "listItem", "bulletList", "orderedList"].includes(
+          node.type,
+        )
+          ? "\n"
+          : "",
+      ) ??
+    ""
+  );
+}

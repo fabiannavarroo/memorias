@@ -1,0 +1,252 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import "fake-indexeddb/auto";
+import {
+  createProject,
+  validateProject,
+  validateContent,
+  safeLink,
+  type Project,
+} from "../src/domain/project.js";
+import { exportBackup, importBackup } from "../src/transfer/backup.js";
+import {
+  LocalRepository,
+  ProjectDatabase,
+  ConflictError,
+  type ProjectRepository,
+} from "../src/persistence/repository.js";
+import { DocumentSession } from "../src/persistence/session.js";
+import { renderRichText } from "../src/pdf/rich-text.js";
+const repo = () =>
+  new LocalRepository(new ProjectDatabase(`test-${crypto.randomUUID()}`));
+test("IndexedDB: crear, abrir de nuevo, renombrar, papelera y recuperar sin perder texto", async () => {
+  const repository = repo();
+  try {
+    const doc = createProject(
+      "Memoria de prueba",
+      "Alex Ejemplo",
+      "Institución ficticia",
+    );
+    doc.content = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: { id: "p1" },
+          content: [
+            {
+              type: "text",
+              text: "Texto con ñ y acentos.",
+              marks: [{ type: "bold" }],
+            },
+          ],
+        },
+      ],
+    };
+    await repository.create(doc);
+    repository.db.close();
+    await repository.db.open();
+    assert.deepEqual((await repository.get(doc.id)).content, doc.content);
+    const renamed = await repository.save({ ...doc, title: "Nuevo título" }, 0);
+    const trashed = await repository.save(
+      { ...renamed, deletedAt: new Date().toISOString() },
+      1,
+    );
+    assert.ok((await repository.list())[0]?.deletedAt);
+    const restored = await repository.save({ ...trashed, deletedAt: null }, 2);
+    assert.equal(restored.revision, 3);
+    assert.deepEqual(restored.content, doc.content);
+  } finally {
+    await repository.db.delete();
+  }
+});
+test("Las revisiones impiden que una pestaña antigua sobrescriba otro guardado", async () => {
+  const repository = repo();
+  try {
+    const doc = await repository.create(createProject("Compartido"));
+    await repository.save({ ...doc, title: "Primera pestaña" }, 0);
+    await assert.rejects(
+      repository.save({ ...doc, title: "Pestaña antigua" }, 0),
+      ConflictError,
+    );
+    assert.equal((await repository.get(doc.id)).title, "Primera pestaña");
+  } finally {
+    await repository.db.delete();
+  }
+});
+test("La cola conserva el último cambio aunque el guardado anterior tarde", async () => {
+  const doc = createProject("Inicial");
+  const writes: Project[] = [];
+  let release: (() => void) | undefined;
+  let started: (() => void) | undefined;
+  const firstWrite = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const repository: ProjectRepository = {
+    list: async () => [],
+    get: async () => doc,
+    create: async (p) => p,
+    save: async (p, revision) => {
+      if (writes.length === 0) {
+        writes.push(p);
+        started!();
+        await gate;
+      } else writes.push(p);
+      return { ...p, revision: revision + 1 };
+    },
+  };
+  const session = new DocumentSession(doc, repository);
+  let notifications = 0;
+  session.subscribe(() => {
+    notifications++;
+  });
+  session.update({ ...doc, title: "Primer cambio" });
+  await firstWrite;
+  session.update({ ...doc, title: "Último cambio" });
+  release!();
+  await session.flush();
+  assert.equal(writes.at(-1)?.title, "Último cambio");
+  assert.equal(session.current.title, "Último cambio");
+  assert.equal(session.current.revision, 2);
+  assert.equal(session.state.status, "saved");
+  assert.ok(notifications >= 3);
+});
+test("Un error de cuota conserva la edición en memoria y permite reintentar", async () => {
+  const doc = createProject("Inicial");
+  let fail = true;
+  const repository: ProjectRepository = {
+    list: async () => [],
+    get: async () => doc,
+    create: async (p) => p,
+    save: async (p, r) => {
+      if (fail) throw new DOMException("Sin espacio", "QuotaExceededError");
+      return { ...p, revision: r + 1 };
+    },
+  };
+  const session = new DocumentSession(doc, repository);
+  session.update({ ...doc, title: "Texto pendiente" });
+  await assert.rejects(session.flush());
+  assert.equal(session.current.title, "Texto pendiente");
+  assert.equal(session.state.status, "error");
+  session.update({ ...session.current, title: "Último texto pendiente" });
+  fail = false;
+  await session.retry();
+  assert.equal(session.state.status, "saved");
+  assert.equal(session.current.title, "Último texto pendiente");
+});
+test("La copia editable conserva texto y formato, se importa con otro ID y rechaza formatos incompatibles", () => {
+  const doc = createProject("Copia");
+  doc.content = {
+    type: "doc",
+    content: [
+      {
+        type: "heading",
+        attrs: { id: "h1", level: 1, textAlign: "center" },
+        content: [{ type: "text", text: "Título" }],
+      },
+      {
+        type: "orderedList",
+        attrs: { id: "ol", start: 1, type: null },
+        content: [
+          {
+            type: "listItem",
+            attrs: { id: "li" },
+            content: [
+              {
+                type: "paragraph",
+                attrs: { id: "p2" },
+                content: [{ type: "text", text: "Elemento" }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const imported = importBackup(exportBackup(doc));
+  assert.notEqual(imported.id, doc.id);
+  assert.deepEqual(imported.content, doc.content);
+  assert.deepEqual(imported.cover, doc.cover);
+  assert.throws(() => importBackup("{"));
+  assert.throws(() =>
+    importBackup(
+      JSON.stringify({
+        format: "memorias-project",
+        formatVersion: 999,
+        project: doc,
+      }),
+    ),
+  );
+  assert.throws(() => importBackup(" ".repeat(8 * 1024 * 1024 + 1)));
+});
+test("El esquema rechaza HTML arbitrario, recursos externos, IDs duplicados y enlaces peligrosos", () => {
+  for (const href of [
+    "javascript:alert(1)",
+    "data:text/html,test",
+    "file:///tmp/a",
+    "https://a.com\n",
+  ])
+    assert.equal(safeLink(href), false);
+  assert.equal(safeLink("https://example.org/a?q=1"), true);
+  const doc = createProject("Seguro");
+  assert.throws(() =>
+    validateProject({ ...doc, html: "<script>alert(1)</script>" }),
+  );
+  assert.throws(() =>
+    validateContent({
+      type: "doc",
+      content: [{ type: "image", attrs: { src: "https://example.org" } }],
+    }),
+  );
+  assert.throws(() =>
+    validateContent({
+      type: "doc",
+      content: [
+        { type: "paragraph", attrs: { id: "same" } },
+        { type: "paragraph", attrs: { id: "same" } },
+      ],
+    }),
+  );
+  assert.throws(() =>
+    validateContent({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: "Enlace",
+              marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }],
+            },
+          ],
+        },
+      ],
+    }),
+  );
+});
+test("El PDF representa las marcas permitidas y escapa contenido malicioso", () => {
+  const node = validateContent({
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        attrs: { textAlign: "right" },
+        content: [
+          {
+            type: "text",
+            text: "<script>&",
+            marks: [{ type: "bold" }, { type: "underline" }],
+          },
+        ],
+      },
+    ],
+  });
+  const html = renderRichText(node);
+  assert.ok(html.includes("<u><strong>&lt;script&gt;&amp;</strong></u>"));
+  assert.ok(html.includes("text-align:right"));
+  assert.ok(!html.includes("<script>"));
+});

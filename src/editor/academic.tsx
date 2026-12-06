@@ -1,0 +1,139 @@
+import { ScholarlyContext } from "../ui/ScholarlyContext.js";
+import { Node } from "@tiptap/core";
+import {
+  NodeViewWrapper,
+  ReactNodeViewRenderer,
+  type NodeViewProps,
+} from "@tiptap/react";
+import { useMemo, useContext } from "react";
+import { KIND_LABELS, type AcademicData } from "../academic/data.js";
+import { academicHtml } from "../academic/render.js";
+type Options = {
+  onEdit: (pos: number, data: AcademicData, id: string | null) => void;
+};
+function AcademicView(props: NodeViewProps) {
+  const data = props.node.attrs.data as AcademicData;
+  const context = useContext(ScholarlyContext);
+  const prefix = context?.byId.get(String(props.node.attrs.id))?.prefix ?? "";
+  const html = useMemo(() => {
+    try {
+      return academicHtml(data, prefix);
+    } catch {
+      return "<span>Elemento no compatible. Edita sus datos.</span>";
+    }
+  }, [data, prefix]);
+  const inline = props.node.type.name === "inlineFormula";
+  function move(direction: -1 | 1) {
+    const pos = props.getPos();
+    if (pos === undefined) return;
+    const $from = props.editor.state.doc.resolve(pos);
+    const index = $from.index(),
+      parent = $from.parent;
+    if (index + direction < 0 || index + direction >= parent.childCount) return;
+    const sibling = parent.child(index + direction);
+    const target =
+      direction === -1
+        ? pos - sibling.nodeSize
+        : pos + props.node.nodeSize + sibling.nodeSize;
+    const tr = props.editor.state.tr.delete(pos, pos + props.node.nodeSize);
+    tr.insert(target > pos ? target - props.node.nodeSize : target, props.node);
+    props.editor.view.dispatch(tr);
+  }
+  const pos = props.getPos(),
+    resolved = pos === undefined ? null : props.editor.state.doc.resolve(pos),
+    index = resolved?.index() ?? 0;
+  return (
+    <NodeViewWrapper
+      as={inline ? "span" : "div"}
+      className={`academic-node ${inline ? "inline-node" : "block-node"} ${props.selected ? "is-selected" : ""}`}
+      contentEditable={false}
+      data-academic-kind={data.kind}
+    >
+      <span
+        className="academic-node-content"
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+      <span className="academic-node-actions">
+        <span
+          data-drag-handle
+          className="drag-academic"
+          title="Arrastra para reordenar"
+        >
+          ⠿
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            const p = props.getPos();
+            if (p !== undefined)
+              (props.extension.options as Options).onEdit(
+                p,
+                data,
+                props.node.attrs.id as string | null,
+              );
+          }}
+        >
+          Editar {KIND_LABELS[data.kind].toLowerCase()}
+        </button>
+        {!inline ? (
+          <>
+            <button
+              type="button"
+              aria-label={`Subir ${KIND_LABELS[data.kind].toLowerCase()}`}
+              disabled={index <= 0}
+              onClick={() => move(-1)}
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              aria-label={`Bajar ${KIND_LABELS[data.kind].toLowerCase()}`}
+              disabled={!resolved || index >= resolved.parent.childCount - 1}
+              onClick={() => move(1)}
+            >
+              ↓
+            </button>
+          </>
+        ) : null}
+        <button
+          type="button"
+          className="danger-text"
+          onClick={() => props.deleteNode()}
+        >
+          Eliminar {KIND_LABELS[data.kind].toLowerCase()}
+        </button>
+      </span>
+    </NodeViewWrapper>
+  );
+}
+function academicNode(name: string, inline: boolean) {
+  return Node.create<Options>({
+    name,
+    group: inline ? "inline" : "block",
+    inline,
+    atom: true,
+    draggable: true,
+    selectable: true,
+    addOptions() {
+      return { onEdit: () => {} };
+    },
+    addAttributes() {
+      return { data: { default: null } };
+    },
+    parseHTML() {
+      return [];
+    },
+    renderHTML() {
+      return [
+        inline ? "span" : "div",
+        { "data-academic-element": true },
+        "Elemento académico",
+      ];
+    },
+    addNodeView() {
+      return ReactNodeViewRenderer(AcademicView);
+    },
+  });
+}
+export const AcademicBlock = academicNode("academicBlock", false);
+export const InlineFormula = academicNode("inlineFormula", true);

@@ -1,0 +1,126 @@
+import type { CSSProperties } from "react";
+import { styleVariables } from "../templates/style.js";
+import { getTemplate, getCover } from "../templates/catalog.js";
+import { plainText, type Project } from "../domain/project.js";
+import { downloadBackup } from "../transfer/backup.js";
+import { Icon } from "./Icons.js";
+const changed = (date: string) =>
+  new Intl.DateTimeFormat("es-ES", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(date));
+interface Props {
+  project: Project;
+  busy: boolean;
+  onOpen: () => void;
+  onRename: () => void;
+  onDuplicate: () => void;
+  onTrash: () => void;
+  onRestore: () => void;
+}
+export default function DocumentCard({
+  project,
+  busy,
+  onOpen,
+  onRename,
+  onDuplicate,
+  onTrash,
+  onRestore,
+}: Props) {
+  return (
+    <article className="document-card">
+      <button
+        className="document-open"
+        onClick={onOpen}
+        disabled={!!project.deletedAt || busy}
+        aria-label={`Abrir ${project.title}`}
+      >
+        <div
+          className={`cover-mini document-theme mini-${project.presentation.coverId}`}
+          data-template={project.presentation.templateId}
+          style={styleVariables(project.presentation) as CSSProperties}
+        >
+          {project.cover.logo ? (
+            <img
+              className="mini-logo"
+              src={project.cover.logo.dataUrl}
+              alt=""
+            />
+          ) : null}
+          <span className="mini-institution">
+            {project.cover.institution || "MEMORIA ACADÉMICA"}
+          </span>
+          <div className="mini-title">{project.title}</div>
+          <span className="mini-rule" />
+          <span className="mini-author">
+            {project.cover.author || "Documento personal"}
+          </span>
+          <div className="mini-lines">
+            {plainText(project.content).slice(0, 130) ||
+              "Una nueva página para tus ideas."}
+          </div>
+        </div>
+      </button>
+      <div className="card-info">
+        <div>
+          <h3>{project.title}</h3>
+          <p>{project.cover.institution || "Documento académico"}</p>
+        </div>
+        <details className="card-menu">
+          <summary aria-label={`Opciones de ${project.title}`}>
+            <Icon name="more" />
+          </summary>
+          <div
+            className="menu-panel"
+            onClick={(e) => {
+              if ((e.target as Element).closest("button"))
+                e.currentTarget.closest("details")?.removeAttribute("open");
+            }}
+          >
+            {project.deletedAt ? (
+              <button disabled={busy} onClick={onRestore}>
+                <Icon name="restore" />
+                Recuperar documento
+              </button>
+            ) : (
+              <>
+                <button onClick={onRename}>
+                  <Icon name="settings" />
+                  Renombrar
+                </button>
+                <button disabled={busy} onClick={onDuplicate}>
+                  <Icon name="copy" />
+                  Duplicar
+                </button>
+              </>
+            )}
+            <button onClick={() => downloadBackup(project)}>
+              <Icon name="download" />
+              Guardar copia editable
+            </button>
+            {!project.deletedAt ? (
+              <button className="danger-text" onClick={onTrash}>
+                <Icon name="trash" />
+                Mover a la papelera
+              </button>
+            ) : null}
+          </div>
+        </details>
+      </div>
+      <div className="card-design-label">
+        {getTemplate(project.presentation.templateId).name}
+        {project.presentation.style ? " · Personalizada" : ""} ·{" "}
+        {getCover(project.presentation.coverId).name}
+      </div>
+      <div className="card-meta">
+        <span>{changed(project.updatedAt)}</span>
+        <span>
+          <span className="saved-dot" />
+          Guardado local
+        </span>
+      </div>
+    </article>
+  );
+}

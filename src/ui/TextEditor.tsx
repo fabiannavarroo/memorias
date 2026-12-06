@@ -1,0 +1,851 @@
+import { closeHistory } from "@tiptap/pm/history";
+import {
+  CLIPBOARD_MIME,
+  clipboardPayload,
+  prepareClipboard,
+  clipboardPlain,
+} from "../editor/clipboard.js";
+import { DOMSerializer, Slice } from "@tiptap/pm/model";
+import { assertLogoDecodes } from "../transfer/logo.js";
+import { academicHtml } from "../academic/render.js";
+import type { BibliographicEntry } from "../scholarly/model.js";
+import {
+  Citation,
+  CrossReference,
+  SectionNumbers,
+  sectionKey,
+  ensureBlockIds,
+} from "../editor/references.js";
+import ReferenceDialog from "./ReferenceDialog.js";
+import { ScholarlyContext } from "./ScholarlyContext.js";
+import type { ReferenceContext } from "../scholarly/model.js";
+import AcademicDialog, { tablesIn } from "./AcademicDialog.js";
+import { AcademicBlock, InlineFormula } from "../editor/academic.js";
+import { pastedGrid } from "../academic/delimited.js";
+import {
+  newAcademic,
+  equalWidths,
+  type AcademicData,
+  type AcademicKind,
+} from "../academic/data.js";
+import { useEffect, useRef, useState } from "react";
+import {
+  EditorContent,
+  useEditor,
+  useEditorState,
+  type Editor,
+} from "@tiptap/react";
+import { AllSelection, Selection } from "@tiptap/pm/state";
+import StarterKit from "@tiptap/starter-kit";
+import TextAlign from "@tiptap/extension-text-align";
+import Placeholder from "@tiptap/extension-placeholder";
+import { validateContent, safeLink, type RichNode } from "../domain/project.js";
+import { BlockIdentity, PageBreak } from "../editor/extensions.js";
+import { cleanPastedHtml } from "../editor/paste.js";
+import { Icon } from "./Icons.js";
+import { Modal } from "./Modal.js";
+export interface OutlineItem {
+  id: string;
+  title: string;
+  level: number;
+  position: number;
+}
+interface Props {
+  content: RichNode;
+  projectId: string;
+  preparePaste: (
+    content: RichNode,
+    references: BibliographicEntry[],
+  ) => () => void;
+  referenceContext: ReferenceContext;
+  onChange: (content: RichNode) => void;
+  validateNext: (content: RichNode) => void;
+  onOutline: (items: OutlineItem[]) => void;
+  onReady: (editor: Editor | null) => void;
+  onError: (error: string) => void;
+  onSave: () => void;
+  defaultAlignment: "left" | "justify";
+}
+export default function TextEditor({
+  content,
+  projectId,
+  preparePaste,
+  referenceContext,
+  validateNext,
+  onChange,
+  onOutline,
+  onReady,
+  onError,
+  onSave,
+  defaultAlignment,
+}: Props) {
+  const callbacks = useRef({
+    onChange,
+    onOutline,
+    onReady,
+    onError,
+    onSave,
+    projectId,
+    referenceContext,
+    preparePaste,
+  });
+  callbacks.current = {
+    onChange,
+    onOutline,
+    onReady,
+    onError,
+    onSave,
+    projectId,
+    referenceContext,
+    preparePaste,
+  };
+  const [pasteError, setPasteError] = useState("");
+  const suppressPasteUpdate = useRef(false);
+  const [academic, setAcademic] = useState<{
+    kind: AcademicKind;
+    data?: AcademicData;
+    pos?: number;
+    id?: string | null;
+    from?: number;
+    to?: number;
+  } | null>(null);
+  const [reference, setReference] = useState<{
+    type: "citation" | "crossReference";
+    node?: RichNode;
+    pos?: number;
+    from?: number;
+    to?: number;
+  } | null>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [url, setUrl] = useState("");
+  const [linkError, setLinkError] = useState("");
+  function outline(editor: Editor) {
+    const items: OutlineItem[] = [];
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === "heading")
+        items.push({
+          id: String(node.attrs.id ?? pos),
+          title: node.textContent || "Apartado sin título",
+          level: Number(node.attrs.level),
+          position: pos,
+        });
+    });
+    callbacks.current.onOutline(items);
+  }
+  function copySelection(
+    view: import("@tiptap/pm/view").EditorView,
+    event: ClipboardEvent,
+    operation: "copy" | "cut",
+  ) {
+    if (view.state.selection.empty || !event.clipboardData) return false;
+    try {
+      const slice = view.state.selection.content(),
+        context = callbacks.current.referenceContext;
+      const source = clipboardPayload(
+        slice.toJSON() as import("../editor/clipboard.js").ClipboardPayload["slice"],
+        callbacks.current.projectId,
+        operation,
+        context,
+      );
+      const base = DOMSerializer.fromSchema(view.state.schema);
+      const academic = (node: import("@tiptap/pm/model").Node) => {
+        const element = document.createElement(node.isInline ? "span" : "div");
+        element.innerHTML = academicHtml(
+          node.attrs.data as AcademicData,
+          context.byId.get(String(node.attrs.id))?.prefix ?? "",
+        );
+        return element;
+      };
+      const serializer = new DOMSerializer(
+        {
+          ...base.nodes,
+          academicBlock: academic,
+          inlineFormula: academic,
+          citation: (node) => [
+            "span",
+            {},
+            clipboardPlain([node.toJSON() as RichNode], context),
+          ],
+          crossReference: (node) => [
+            "span",
+            {},
+            clipboardPlain([node.toJSON() as RichNode], context),
+          ],
+        },
+        base.marks,
+      );
+      const html = document.createElement("div");
+      html.append(serializer.serializeFragment(slice.content));
+      event.clipboardData.setData(CLIPBOARD_MIME, source);
+      event.clipboardData.setData("text/html", html.innerHTML);
+      event.clipboardData.setData(
+        "text/plain",
+        clipboardPlain(slice.content.toJSON() as RichNode[], context),
+      );
+      event.preventDefault();
+      if (operation === "cut")
+        view.dispatch(view.state.tr.deleteSelection().scrollIntoView());
+      setPasteError("");
+    } catch (error) {
+      event.preventDefault();
+      setPasteError(
+        error instanceof Error
+          ? error.message
+          : "No se ha podido copiar. El contenido sigue en el documento.",
+      );
+    }
+    return true;
+  }
+  async function pasteSelection(
+    view: import("@tiptap/pm/view").EditorView,
+    source: string,
+  ) {
+    const before = view.state.doc;
+    const selection = view.state.selection;
+    const originalReferences = JSON.stringify(
+      callbacks.current.referenceContext.settings.references,
+    );
+    try {
+      const occupied = new Set<string>();
+      before.descendants((node) => {
+        if (typeof node.attrs.id === "string") occupied.add(node.attrs.id);
+      });
+      const prepared = prepareClipboard(
+        source,
+        callbacks.current.projectId,
+        callbacks.current.referenceContext.settings.references,
+        occupied,
+      );
+      const slice = Slice.fromJSON(view.state.schema, prepared.slice);
+      const data: AcademicData[] = [];
+      slice.content.descendants((node) => {
+        if (node.attrs.data) data.push(node.attrs.data as AcademicData);
+      });
+      for (const value of data) {
+        if (value.kind === "image") await assertLogoDecodes(value.image);
+        academicHtml(value);
+      }
+      if (view.isDestroyed) return;
+      if (
+        view.state.doc !== before ||
+        !view.state.selection.eq(selection) ||
+        JSON.stringify(
+          callbacks.current.referenceContext.settings.references,
+        ) !== originalReferences
+      )
+        throw Error(
+          "El documento cambió mientras se preparaba el pegado. Vuelve a pegar para conservar la nueva edición.",
+        );
+      const tr = view.state.tr.replaceSelection(slice),
+        seen = new Set<string>();
+      tr.doc.descendants((node, pos) => {
+        if (!Object.hasOwn(node.attrs, "id")) return;
+        const id: unknown = node.attrs.id;
+        if (typeof id !== "string" || seen.has(id)) {
+          const next = crypto.randomUUID();
+          tr.setNodeMarkup(pos, undefined, { ...node.attrs, id: next });
+          seen.add(next);
+        } else seen.add(id);
+      });
+      const content = validateContent(tr.doc.toJSON());
+      const commit = callbacks.current.preparePaste(
+        content,
+        prepared.references,
+      );
+      suppressPasteUpdate.current = true;
+      try {
+        view.dispatch(
+          closeHistory(tr)
+            .setMeta("paste", true)
+            .setMeta("uiEvent", "paste")
+            .scrollIntoView(),
+        );
+        view.dispatch(closeHistory(view.state.tr));
+      } finally {
+        suppressPasteUpdate.current = false;
+      }
+      commit();
+      setPasteError("");
+    } catch (error) {
+      setPasteError(
+        error instanceof Error
+          ? error.message
+          : "No se ha podido pegar. El documento anterior se conserva.",
+      );
+    }
+  }
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [1, 2, 3] },
+        link: {
+          openOnClick: false,
+          autolink: false,
+          linkOnPaste: false,
+          isAllowedUri: (href) => safeLink(href),
+        },
+      }),
+      TextAlign.configure({
+        types: ["heading", "paragraph"],
+        defaultAlignment: null,
+      }),
+      Placeholder.configure({ placeholder: "Empieza a escribir aquí…" }),
+      BlockIdentity,
+      PageBreak,
+      Citation.configure({
+        onEdit: (pos, node) => setReference({ type: "citation", pos, node }),
+      }),
+      CrossReference.configure({
+        onEdit: (pos, node) =>
+          setReference({ type: "crossReference", pos, node }),
+      }),
+      SectionNumbers,
+      AcademicBlock.configure({
+        onEdit: (pos, data, id) =>
+          setAcademic({ kind: data.kind, data, pos, id }),
+      }),
+      InlineFormula.configure({
+        onEdit: (pos, data, id) =>
+          setAcademic({ kind: data.kind, data, pos, id }),
+      }),
+    ],
+    content,
+    immediatelyRender: false,
+    shouldRerenderOnTransaction: false,
+    editorProps: {
+      attributes: {
+        class: "academic-editor document-body",
+        "aria-label": "Contenido del documento",
+        role: "textbox",
+        "aria-multiline": "true",
+        spellcheck: "true",
+      },
+      transformPastedHTML: cleanPastedHtml,
+      handleDOMEvents: {
+        copy: (view, event) => copySelection(view, event, "copy"),
+        cut: (view, event) => copySelection(view, event, "cut"),
+      },
+      handleKeyDown: (view, event) => {
+        // Collapse the model selection explicitly: browser-only movement after
+        // AllSelection can otherwise leave the next command targeting all text.
+        if (
+          view.state.selection instanceof AllSelection &&
+          !event.shiftKey &&
+          !event.altKey &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          (event.key === "ArrowRight" || event.key === "ArrowLeft")
+        ) {
+          event.preventDefault();
+          const selection =
+            event.key === "ArrowRight"
+              ? Selection.atEnd(view.state.doc)
+              : Selection.atStart(view.state.doc);
+          view.dispatch(view.state.tr.setSelection(selection).scrollIntoView());
+          return true;
+        }
+        if (
+          (event.metaKey || event.ctrlKey) &&
+          event.key.toLowerCase() === "s"
+        ) {
+          event.preventDefault();
+          callbacks.current.onSave();
+          return true;
+        }
+        return false;
+      },
+      handlePaste: (_view, event) => {
+        const internal = event.clipboardData?.getData(CLIPBOARD_MIME);
+        if (internal) {
+          event.preventDefault();
+          void pasteSelection(_view, internal);
+          return true;
+        }
+        if (
+          (event.clipboardData?.getData("text/plain").length ?? 0) > 300_000 ||
+          (event.clipboardData?.getData("text/html").length ?? 0) > 2_000_000
+        ) {
+          callbacks.current.onError(
+            "El contenido pegado es demasiado grande. Pégalo en fragmentos más pequeños.",
+          );
+          return true;
+        }
+        try {
+          const cells = pastedGrid(
+            event.clipboardData?.getData("text/plain") ?? "",
+            event.clipboardData?.getData("text/html") ?? "",
+          );
+          if (cells) {
+            event.preventDefault();
+            const base = newAcademic("table");
+            if (base.kind === "table")
+              setAcademic({
+                kind: "table",
+                data: {
+                  ...base,
+                  cells,
+                  widths: equalWidths(cells[0]!.length),
+                  aligns: cells[0]!.map(() => "left"),
+                },
+                from: _view.state.selection.from,
+                to: _view.state.selection.to,
+              });
+            return true;
+          }
+        } catch (e) {
+          callbacks.current.onError(
+            e instanceof Error
+              ? e.message
+              : "No se han podido pegar los datos.",
+          );
+          return true;
+        }
+        return false;
+      },
+    },
+    onUpdate: ({ editor: updated }) => {
+      try {
+        const nextContent = validateContent(updated.getJSON());
+        if (!suppressPasteUpdate.current)
+          callbacks.current.onChange(nextContent);
+        callbacks.current.onError("");
+        outline(updated);
+      } catch {
+        callbacks.current.onError(
+          "Este contenido supera los límites de edición y todavía no se ha guardado. Deshaz el último cambio o reduce su tamaño antes de salir.",
+        );
+      }
+    },
+  });
+  useEffect(() => {
+    if (!editor) return;
+    outline(editor);
+    callbacks.current.onReady(editor);
+    return () => callbacks.current.onReady(null);
+  }, [editor]);
+  useEffect(() => {
+    if (editor)
+      editor.view.dispatch(
+        editor.state.tr.setMeta(sectionKey, referenceContext),
+      );
+  }, [editor, referenceContext]);
+  const state = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      bold: e?.isActive("bold") ?? false,
+      italic: e?.isActive("italic") ?? false,
+      underline: e?.isActive("underline") ?? false,
+      bullet: e?.isActive("bulletList") ?? false,
+      ordered: e?.isActive("orderedList") ?? false,
+      heading: e?.isActive("heading", { level: 1 })
+        ? "1"
+        : e?.isActive("heading", { level: 2 })
+          ? "2"
+          : e?.isActive("heading", { level: 3 })
+            ? "3"
+            : "0",
+      align: e?.isActive({ textAlign: "left" })
+        ? "left"
+        : e?.isActive({ textAlign: "center" })
+          ? "center"
+          : e?.isActive({ textAlign: "right" })
+            ? "right"
+            : e?.isActive({ textAlign: "justify" })
+              ? "justify"
+              : defaultAlignment,
+      undo: e?.can().undo() ?? false,
+      redo: e?.can().redo() ?? false,
+    }),
+  });
+  if (!editor || !state) return <p role="status">Preparando la hoja…</p>;
+  function link() {
+    setUrl(String(editor!.getAttributes("link").href ?? ""));
+    setLinkError("");
+    setLinkOpen(true);
+  }
+  return (
+    <ScholarlyContext.Provider value={referenceContext}>
+      {pasteError ? (
+        <div role="alert" className="notice error clipboard-notice">
+          {pasteError}
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setPasteError("")}
+          >
+            Cerrar aviso
+          </button>
+        </div>
+      ) : null}
+      {reference ? (
+        <ReferenceDialog
+          type={reference.type}
+          context={referenceContext}
+          {...(reference.node ? { initial: reference.node } : {})}
+          onClose={() => setReference(null)}
+          onSave={(values) => {
+            let tr = editor.state.tr;
+            if (reference.pos !== undefined) {
+              const node = tr.doc.nodeAt(reference.pos);
+              if (
+                !node ||
+                node.type.name !== reference.type ||
+                node.attrs.id !== reference.node?.attrs?.id
+              )
+                throw Error("La referencia cambió. Vuelve a abrirla.");
+              tr = tr.setNodeMarkup(reference.pos, undefined, {
+                ...node.attrs,
+                ...values,
+              });
+            } else
+              tr = tr.replaceRangeWith(
+                reference.from ?? tr.selection.from,
+                reference.to ?? tr.selection.to,
+                editor.schema.nodes[reference.type]!.create({
+                  id: crypto.randomUUID(),
+                  ...values,
+                }),
+              );
+            validateNext(validateContent(tr.doc.toJSON()));
+            editor.view.dispatch(tr);
+            setReference(null);
+            editor.commands.focus();
+          }}
+        />
+      ) : null}
+      {academic ? (
+        <AcademicDialog
+          kind={academic.kind}
+          editing={academic.pos !== undefined}
+          {...(academic.data ? { initial: academic.data } : {})}
+          tables={tablesIn(editor.getJSON() as RichNode)}
+          onClose={() => {
+            setAcademic(null);
+            callbacks.current.onError("");
+          }}
+          onSave={(data) => {
+            const type =
+              data.kind === "formula" && !data.display
+                ? "inlineFormula"
+                : "academicBlock";
+            const attrs = { id: academic.id ?? crypto.randomUUID(), data };
+            let tr = editor.state.tr;
+            if (academic.pos !== undefined) {
+              const node = tr.doc.nodeAt(academic.pos);
+              if (!node || node.attrs.id !== academic.id)
+                throw Error(
+                  "El elemento cambió. Cierra y vuelve a abrir su editor.",
+                );
+              if (type === node.type.name)
+                tr = tr.setNodeMarkup(academic.pos, undefined, attrs);
+              else {
+                const replacement = editor.schema.nodes[type]!.create(attrs);
+                tr = tr.replaceRangeWith(
+                  academic.pos,
+                  academic.pos + node.nodeSize,
+                  replacement,
+                );
+              }
+            } else {
+              const from = academic.from ?? editor.state.selection.from,
+                to = academic.to ?? editor.state.selection.to;
+              tr = tr.replaceRangeWith(
+                from,
+                to,
+                editor.schema.nodes[type]!.create(attrs),
+              );
+            }
+            validateNext(validateContent(tr.doc.toJSON()));
+            editor.view.dispatch(tr);
+            editor.commands.focus();
+            setAcademic(null);
+          }}
+        />
+      ) : null}
+      <div
+        className="editor-toolbar"
+        role="toolbar"
+        aria-label="Formato de texto"
+      >
+        <div className="tool-group">
+          <button
+            className="tool"
+            title="Deshacer"
+            aria-label="Deshacer"
+            disabled={!state.undo}
+            onClick={() => editor.chain().focus().undo().run()}
+          >
+            <Icon name="undo" />
+          </button>
+          <button
+            className="tool"
+            title="Rehacer"
+            aria-label="Rehacer"
+            disabled={!state.redo}
+            onClick={() => editor.chain().focus().redo().run()}
+          >
+            <Icon name="redo" />
+          </button>
+        </div>
+        <div className="tool-group">
+          <select
+            aria-label="Estilo de párrafo"
+            className="format-select"
+            value={state.heading}
+            onChange={(e) => {
+              const level = Number(e.target.value);
+              if (level)
+                editor
+                  .chain()
+                  .focus()
+                  .setHeading({ level: level as 1 | 2 | 3 })
+                  .run();
+              else editor.chain().focus().setParagraph().run();
+            }}
+          >
+            <option value="0">Texto normal</option>
+            <option value="1">Título 1</option>
+            <option value="2">Título 2</option>
+            <option value="3">Título 3</option>
+          </select>
+        </div>
+        <div className="tool-group">
+          <button
+            className="tool text-tool"
+            title="Negrita"
+            aria-label="Negrita"
+            aria-pressed={state.bold}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => editor.chain().focus().toggleBold().run()}
+          >
+            <b>N</b>
+          </button>
+          <button
+            className="tool text-tool"
+            title="Cursiva"
+            aria-label="Cursiva"
+            aria-pressed={state.italic}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => editor.chain().focus().toggleItalic().run()}
+          >
+            <i>C</i>
+          </button>
+          <button
+            className="tool text-tool"
+            title="Subrayado"
+            aria-label="Subrayado"
+            aria-pressed={state.underline}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => editor.chain().focus().toggleUnderline().run()}
+          >
+            <u>S</u>
+          </button>
+        </div>
+        <div className="tool-group">
+          <button
+            className="tool"
+            title="Lista con viñetas"
+            aria-label="Lista con viñetas"
+            aria-pressed={state.bullet}
+            onClick={() => editor.chain().focus().toggleBulletList().run()}
+          >
+            <Icon name="list" />
+          </button>
+          <button
+            className="tool text-tool"
+            title="Lista numerada"
+            aria-label="Lista numerada"
+            aria-pressed={state.ordered}
+            onClick={() => editor.chain().focus().toggleOrderedList().run()}
+          >
+            1.
+          </button>
+          <select
+            aria-label="Alineación del texto"
+            className="align-select"
+            value={state.align}
+            onChange={(e) =>
+              editor.chain().focus().setTextAlign(e.target.value).run()
+            }
+          >
+            <option value="left">Izquierda</option>
+            <option value="center">Centrado</option>
+            <option value="right">Derecha</option>
+            <option value="justify">Justificado</option>
+          </select>
+        </div>
+        <div className="tool-group academic-insert">
+          <details className="more-tools">
+            <summary aria-label="Insertar elemento académico">Insertar</summary>
+            <div className="menu-panel">
+              {(["formula", "table", "image", "chart"] as const).map(
+                (kind, i) => (
+                  <button
+                    key={kind}
+                    onClick={(e) => {
+                      setAcademic({
+                        kind,
+                        from: editor.state.selection.from,
+                        to: editor.state.selection.to,
+                      });
+                      e.currentTarget
+                        .closest("details")
+                        ?.removeAttribute("open");
+                    }}
+                  >
+                    {["Fórmula", "Tabla", "Imagen", "Gráfica"][i]}
+                  </button>
+                ),
+              )}
+              {(["citation", "crossReference"] as const).map((type) => (
+                <button
+                  key={type}
+                  onClick={(e) => {
+                    ensureBlockIds(editor);
+                    setReference({
+                      type,
+                      from: editor.state.selection.from,
+                      to: editor.state.selection.to,
+                    });
+                    e.currentTarget.closest("details")?.removeAttribute("open");
+                  }}
+                >
+                  {type === "citation"
+                    ? "Cita bibliográfica"
+                    : "Referencia cruzada"}
+                </button>
+              ))}
+            </div>
+          </details>
+        </div>
+        <div className="tool-group">
+          <button
+            className="tool"
+            title="Añadir o editar enlace"
+            aria-label="Añadir o editar enlace"
+            onClick={link}
+          >
+            <Icon name="link" />
+          </button>
+          <details className="more-tools">
+            <summary aria-label="Más herramientas">
+              <Icon name="more" />
+            </summary>
+            <div className="menu-panel">
+              <button
+                onClick={(e) => {
+                  editor.chain().focus().toggleBlockquote().run();
+                  e.currentTarget.closest("details")?.removeAttribute("open");
+                }}
+              >
+                Cita textual
+              </button>
+              <button
+                onClick={(e) => {
+                  editor.chain().focus().toggleCodeBlock().run();
+                  e.currentTarget.closest("details")?.removeAttribute("open");
+                }}
+              >
+                Bloque de código
+              </button>
+              <button
+                onClick={(e) => {
+                  editor.chain().focus().toggleStrike().run();
+                  e.currentTarget.closest("details")?.removeAttribute("open");
+                }}
+              >
+                Tachado
+              </button>
+              <button
+                onClick={(e) => {
+                  editor
+                    .chain()
+                    .focus()
+                    .insertContent([
+                      { type: "pageBreak" },
+                      { type: "paragraph" },
+                    ])
+                    .run();
+                  e.currentTarget.closest("details")?.removeAttribute("open");
+                }}
+              >
+                Insertar salto de página
+              </button>
+            </div>
+          </details>
+        </div>
+      </div>
+      <div className="writing-scroll">
+        <div className="page-label">
+          CONTENIDO <span>· Vista de escritura continua</span>
+        </div>
+        <div className="writing-paper">
+          <EditorContent editor={editor} />
+        </div>
+        <p className="writing-hint">
+          Usa títulos para organizar tus apartados. La vista previa muestra las
+          páginas del PDF.
+        </p>
+      </div>
+      {linkOpen ? (
+        <Modal title="Enlace" onClose={() => setLinkOpen(false)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!safeLink(url)) {
+                setLinkError(
+                  "Introduce una dirección que empiece por https://, http:// o mailto:.",
+                );
+                return;
+              }
+              editor
+                .chain()
+                .focus()
+                .extendMarkRange("link")
+                .setLink({ href: url })
+                .run();
+              setLinkOpen(false);
+            }}
+          >
+            <p className="modal-description">
+              Selecciona el texto al que quieres añadir una dirección.
+            </p>
+            <label className="field">
+              Dirección del enlace
+              <input
+                autoFocus
+                value={url}
+                maxLength={2048}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://…"
+              />
+            </label>
+            {linkError ? (
+              <p role="alert" className="notice error">
+                {linkError}
+              </p>
+            ) : null}
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => {
+                  editor
+                    .chain()
+                    .focus()
+                    .extendMarkRange("link")
+                    .unsetLink()
+                    .run();
+                  setLinkOpen(false);
+                }}
+              >
+                Quitar enlace
+              </button>
+              <button className="button primary">Guardar enlace</button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+    </ScholarlyContext.Provider>
+  );
+}

@@ -1,0 +1,433 @@
+/* Estilos documentales compartidos por edición, muestras, miniaturas y PDF. */
+.document-theme {
+  --doc-body-font: "Libertinus Serif", serif;
+  --doc-heading-font: "Libertinus Serif", serif;
+  --doc-accent: #000080;
+  --doc-body-size: 11.3pt;
+  --doc-line-height: 1.27;
+  --doc-align: justify;
+  --doc-h1: 16.8pt;
+  --doc-h2: 13.2pt;
+  --doc-h3: 11.8pt;
+  --doc-paragraph-gap: 7pt;
+  --doc-rule: #cdd4df;
+  --doc-heading-weight: 700;
+  --doc-editor-side: 25mm;
+}
+.document-theme[data-template="tecnica-minimalista"] {
+  --doc-body-font: "Source Sans 3", sans-serif;
+  --doc-heading-font: "Source Sans 3", sans-serif;
+  --doc-accent: #253746;
+  --doc-body-size: 11pt;
+  --doc-line-height: 1.45;
+  --doc-align: left;
+  --doc-h1: 18pt;
+  --doc-h2: 14pt;
+  --doc-h3: 12pt;
+  --doc-paragraph-gap: 8pt;
+  --doc-editor-side: 24mm;
+}
+.document-theme[data-template="academica-moderna"] {
+  --doc-heading-font: "Source Sans 3", sans-serif;
+  --doc-accent: #286155;
+  --doc-line-height: 1.4;
+  --doc-h1: 20pt;
+  --doc-h2: 14pt;
+  --doc-h3: 12pt;
+  --doc-paragraph-gap: 9pt;
+}
+.document-theme .document-body {
+  font-family: var(--doc-body-font);
+  font-size: var(--doc-body-size);
+  line-height: var(--doc-line-height);
+}
+.document-theme .document-body p {
+  text-align: var(--doc-align);
+  margin-bottom: var(--doc-paragraph-gap);
+}
+.document-theme .document-body :is(h1, h2, h3) {
+  font-family: var(--doc-heading-font);
+  color: var(--doc-accent);
+  font-weight: var(--doc-heading-weight);
+  text-align: left;
+  break-after: avoid;
+  line-height: 1.25;
+}
+.document-theme .document-body h1 {
+  font-size: var(--doc-h1);
+}
+.document-theme .document-body h2 {
+  font-size: var(--doc-h2);
+}
+.document-theme .document-body h3 {
+  font-size: var(--doc-h3);
+}
+.document-theme[data-template="academica-moderna"] .document-body h1 {
+  padding-bottom: 6pt;
+  border-bottom: 1pt solid var(--doc-rule);
+}
+.document-theme .document-body a {
+  color: var(--doc-accent);
+}
+.document-theme .document-body blockquote {
+  border-left-color: var(--doc-accent);
+}
+/* Three independent cover layouts. All fields are optional; uploaded logos keep their proportions. */
+.document-theme .document-cover {
+  height: 245mm;
+  padding: 20mm 0 6mm;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--doc-accent);
+  font-family: var(--doc-heading-font);
+  break-after: page;
+  text-align: center;
+}
+.document-theme .document-cover p {
+  text-align: inherit;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.document-theme .cover-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: inherit;
+  gap: 8pt;
+  width: 100%;
+}
+.document-theme .cover-logo {
+  display: block;
+  max-width: 45mm;
+  max-height: 30mm;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  margin-bottom: 6mm;
+}
+.document-theme .cover-institution {
+  font-size: 17pt;
+  line-height: 1.25;
+}
+.document-theme .cover-school {
+  font-size: 11pt;
+  line-height: 1.4;
+}
+.document-theme .project-cover-title {
+  margin-top: 24mm;
+  width: 100%;
+}
+.document-theme .cover-kicker {
+  font-size: 11pt;
+  letter-spacing: 0.06em;
+  margin-bottom: 10pt !important;
+}
+.document-theme .project-cover-title h1 {
+  font: 700 25pt/1.2 var(--doc-heading-font);
+  color: var(--doc-accent);
+  margin: 0 0 10pt;
+  overflow-wrap: anywhere;
+}
+.document-theme .cover-subtitle {
+  font-size: 14pt;
+  line-height: 1.35;
+}
+.document-theme .cover-rule {
+  width: 85mm;
+  border-top: 0.6pt solid var(--doc-accent);
+  margin: 12pt 0 0;
+  display: block;
+}
+.document-theme .cover-clasica .cover-rule {
+  margin-left: auto;
+  margin-right: auto;
+}
+.document-theme .cover-people {
+  width: 100%;
+  margin-top: 18mm;
+  font-size: 13pt;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.document-theme .cover-detail {
+  font-size: 10pt;
+  margin-top: 6pt !important;
+  line-height: 1.4;
+}
+.document-theme .project-cover-date {
+  font-size: 11pt;
+  margin-top: auto !important;
+  padding-top: 10mm;
+  max-width: 100%;
+}
+.document-theme .cover-minimalista {
+  align-items: flex-start;
+  text-align: left;
+  padding-top: 10mm;
+}
+.document-theme .cover-minimalista .cover-institution {
+  font-size: 14pt;
+}
+.document-theme .cover-minimalista .project-cover-title {
+  margin-top: 38mm;
+}
+.document-theme .cover-minimalista .cover-rule {
+  width: 28mm;
+  border-top-width: 2pt;
+}
+.document-theme .cover-moderna {
+  align-items: flex-start;
+  text-align: left;
+  border-left: 4mm solid var(--doc-accent);
+  padding: 14mm 0 8mm 12mm;
+}
+.document-theme .cover-moderna .cover-institution {
+  font-size: 14pt;
+}
+.document-theme .cover-moderna .project-cover-title {
+  margin-top: 28mm;
+}
+.document-theme .cover-moderna .project-cover-title h1 {
+  font-size: 29pt;
+}
+.document-theme .cover-moderna .cover-rule {
+  width: 35mm;
+  border-top-width: 2pt;
+}
+
+.document-theme .document-cover > * {
+  flex-shrink: 0;
+}
+
+/* Phase 3: the same validated tokens drive the editing sheet, samples and PDF. */
+.document-theme .document-body {
+  color: var(--doc-text, #111);
+}
+.document-theme .document-body p {
+  text-indent: var(--doc-indent, 0);
+}
+.document-theme .document-body :is(h1, h2, h3) {
+  margin-top: var(--doc-section-gap, 14pt);
+}
+.document-theme .document-body :is(h2, h3),
+.document-theme .cover-subtitle {
+  color: var(--doc-subtitle, var(--doc-accent));
+}
+.document-theme .document-body a {
+  color: var(--doc-link, var(--doc-accent));
+}
+.document-theme .document-body blockquote {
+  border-left-color: var(--doc-highlight, var(--doc-accent));
+}
+.document-theme .document-body hr,
+.document-theme .cover-rule {
+  border-color: var(--doc-rule, var(--doc-accent));
+}
+.document-theme .document-cover {
+  height: var(--doc-cover-height, 245mm);
+}
+.document-theme .document-body table {
+  font-family: var(--doc-table-font, var(--doc-body-font));
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+}
+.document-theme .document-body :is(th, td) {
+  border-color: var(--doc-table-border, #222);
+  padding: 5pt;
+  overflow-wrap: anywhere;
+}
+.document-theme .document-body th {
+  background: var(--doc-table-header, #fff);
+  border-top: 1px solid var(--doc-table-border, #222);
+  border-bottom: 1px solid var(--doc-table-border, #222);
+  text-align: left;
+}
+.document-theme .document-body tbody tr:last-child td {
+  border-bottom: 1px solid var(--doc-table-border, #222);
+}
+.document-theme[data-table-style="grid"] .document-body :is(th, td) {
+  border: 1px solid var(--doc-table-border);
+}
+.document-theme[data-table-style="striped"]
+  .document-body
+  tbody
+  tr:nth-child(even) {
+  background: var(--doc-table-header);
+}
+.document-theme .document-body :is(figcaption, caption) {
+  font-family: var(--doc-caption-font, var(--doc-body-font));
+  color: var(--doc-caption, var(--doc-accent));
+}
+.document-theme[data-orientation="landscape"] .document-cover {
+  padding-top: 4mm;
+  padding-bottom: 2mm;
+}
+.document-theme[data-orientation="landscape"] .cover-logo {
+  max-height: 16mm;
+  margin-bottom: 2mm;
+}
+.document-theme[data-orientation="landscape"] .project-cover-title {
+  margin-top: 10mm;
+}
+.document-theme[data-orientation="landscape"] .project-cover-title h1 {
+  font-size: 24pt;
+}
+.document-theme[data-orientation="landscape"] .cover-people {
+  margin-top: 8mm;
+  font-size: 11pt;
+}
+.document-theme[data-orientation="landscape"] .project-cover-date {
+  padding-top: 3mm;
+}
+
+/* Herramientas académicas: los datos se conservan; el HTML y SVG se regeneran. */
+.document-theme .academic-object {
+  margin: 12pt 0;
+}
+.document-theme .academic-inline {
+  display: inline;
+}
+.document-theme .academic-image {
+  max-width: 100%;
+  break-inside: avoid;
+  margin-top: 12pt;
+  margin-bottom: 12pt;
+}
+.document-theme .academic-image.align-left {
+  margin-left: 0;
+  margin-right: auto;
+}
+.document-theme .academic-image.align-center {
+  margin-left: auto;
+  margin-right: auto;
+}
+.document-theme .academic-image.align-right {
+  margin-left: auto;
+  margin-right: 0;
+}
+.document-theme .academic-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 110mm;
+  object-fit: contain;
+}
+.document-theme .academic-chart {
+  width: 100%;
+  break-inside: avoid;
+  margin: 12pt 0;
+}
+.document-theme .academic-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.document-theme .academic-table {
+  break-inside: auto;
+}
+.document-theme .academic-table table {
+  font-size: var(--doc-body-size);
+  table-layout: fixed;
+}
+.document-theme .academic-table th {
+  width: auto;
+}
+.document-theme .academic-table tr {
+  break-inside: avoid;
+}
+.document-theme .academic-table thead {
+  display: table-header-group;
+}
+.document-theme .table-note {
+  font-family: var(--doc-caption-font);
+  color: var(--doc-caption);
+  font-size: 10pt;
+  text-indent: 0 !important;
+}
+.document-theme .academic-table caption {
+  caption-side: top;
+}
+.document-theme .academic-object :is(figure, table) {
+  max-width: 100%;
+}
+.document-theme .academic-object .katex-display {
+  margin: 8pt 0;
+}
+
+/* Referencias e índice se derivan de identificadores estables, nunca del texto escrito. */
+.document-theme .document-reference {
+  color: var(--doc-link);
+  text-decoration: underline;
+}
+.document-theme .reference-unresolved {
+  color: #9b2335;
+}
+.document-theme .document-toc {
+  font-family: var(--doc-body-font);
+  color: var(--doc-text);
+  font-size: var(--doc-body-size);
+  line-height: var(--doc-line-height);
+  break-after: page;
+}
+.document-theme .document-toc h1 {
+  font-family: var(--doc-heading-font);
+  color: var(--doc-accent);
+  font-size: var(--doc-h1);
+  margin: 0 0 18pt;
+}
+.document-theme .document-toc ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.document-theme .document-toc li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4ch;
+  column-gap: 12pt;
+  margin: 0 0 7pt;
+  break-inside: avoid;
+}
+.document-theme .document-toc a {
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.document-theme .document-toc .toc-level-2 {
+  padding-left: 12pt;
+}
+.document-theme .document-toc .toc-level-3 {
+  padding-left: 24pt;
+}
+.document-theme .toc-page {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  align-self: end;
+}
+.document-theme .document-bibliography {
+  break-before: page;
+}
+.document-theme .document-bibliography ol {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.document-theme .document-bibliography li {
+  display: flex;
+  gap: 9pt;
+  margin: 0 0 12pt;
+  break-inside: avoid;
+}
+.document-theme .document-bibliography li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.document-theme .bibliography-number {
+  min-width: 3ch;
+  flex-shrink: 0;
+}
+.document-theme
+  :is(h1, h2, h3)[data-section-number]:not([data-section-number=""])::before {
+  content: attr(data-section-number) " ";
+}
