@@ -2508,6 +2508,123 @@ summary::-webkit-details-marker {
   padding: 9px 10px;
   color: var(--ink-secondary);
 }
+.image-node.is-selected {
+  outline: none;
+}
+.image-figure {
+  position: relative;
+}
+.image-frame {
+  position: relative;
+}
+.image-node.is-selected .image-frame {
+  outline: 1px solid var(--blue-ink);
+}
+.image-toolbar {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: min(600px, 90vw);
+  padding: 6px;
+  font: 11px system-ui;
+  color: var(--ink-secondary);
+  background: var(--paper);
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px #1d304b1f;
+  user-select: none;
+  text-indent: 0;
+}
+.align-left > .image-toolbar {
+  left: 0;
+  transform: none;
+}
+.align-right > .image-toolbar {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.image-node.is-selected .image-toolbar,
+.image-node:focus-within .image-toolbar {
+  display: flex;
+}
+.image-toolbar button {
+  padding: 4px 6px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+.image-toolbar button[aria-pressed="true"] {
+  background: var(--paper-inset);
+  color: var(--ink);
+  font-weight: 600;
+}
+.image-align {
+  display: inline-flex;
+  gap: 2px;
+}
+.image-toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.image-toolbar input {
+  width: 130px;
+  font: 12px system-ui;
+  padding: 3px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+.image-handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: var(--paper);
+  border: 1px solid var(--blue-ink);
+  display: none;
+  touch-action: none;
+}
+.image-node.is-selected .image-handle,
+.image-node:focus-within .image-handle {
+  display: block;
+}
+.image-handle.nw {
+  top: -6px;
+  left: -6px;
+  cursor: nwse-resize;
+}
+.image-handle.ne {
+  top: -6px;
+  right: -6px;
+  cursor: nesw-resize;
+}
+.image-handle.sw {
+  bottom: -6px;
+  left: -6px;
+  cursor: nesw-resize;
+}
+.image-handle.se {
+  bottom: -6px;
+  right: -6px;
+  cursor: nwse-resize;
+}
+.image-size {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 6px;
+  font: 11px system-ui;
+  color: var(--paper);
+  background: var(--ink);
+  border-radius: 4px;
+}
 .card-restore {
   margin: 0 10px 8px;
 }

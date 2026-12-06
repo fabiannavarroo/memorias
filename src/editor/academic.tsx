@@ -8,6 +8,7 @@ import {
 import { useMemo, useContext } from "react";
 import { KIND_LABELS, type AcademicData } from "../academic/data.js";
 import { academicHtml } from "../academic/render.js";
+import ImageView from "./image-view.js";
 type Options = {
   onEdit: (pos: number, data: AcademicData, id: string | null) => void;
 };
@@ -42,6 +43,34 @@ function AcademicView(props: NodeViewProps) {
   const pos = props.getPos(),
     resolved = pos === undefined ? null : props.editor.state.doc.resolve(pos),
     index = resolved?.index() ?? 0;
+  const edit = () => {
+    const p = props.getPos();
+    if (p !== undefined)
+      (props.extension.options as Options).onEdit(
+        p,
+        data,
+        props.node.attrs.id as string | null,
+      );
+  };
+  if (data.kind === "image" && !inline)
+    return (
+      <NodeViewWrapper
+        as="div"
+        className={`academic-node block-node image-node ${props.selected ? "is-selected" : ""}`}
+        contentEditable={false}
+        data-academic-kind="image"
+      >
+        <ImageView
+          props={props}
+          data={data}
+          prefix={prefix}
+          canMoveUp={index > 0}
+          canMoveDown={!!resolved && index < resolved.parent.childCount - 1}
+          onMove={move}
+          onEdit={edit}
+        />
+      </NodeViewWrapper>
+    );
   return (
     <NodeViewWrapper
       as={inline ? "span" : "div"}
@@ -61,18 +90,7 @@ function AcademicView(props: NodeViewProps) {
         >
           ⠿
         </span>
-        <button
-          type="button"
-          onClick={() => {
-            const p = props.getPos();
-            if (p !== undefined)
-              (props.extension.options as Options).onEdit(
-                p,
-                data,
-                props.node.attrs.id as string | null,
-              );
-          }}
-        >
+        <button type="button" onClick={edit}>
           Editar {KIND_LABELS[data.kind].toLowerCase()}
         </button>
         {!inline ? (

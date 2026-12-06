@@ -6,7 +6,7 @@ import {
   clipboardPlain,
 } from "../editor/clipboard.js";
 import { DOMSerializer, Slice } from "@tiptap/pm/model";
-import { assertLogoDecodes } from "../transfer/logo.js";
+import { assertLogoDecodes, readLogo } from "../transfer/logo.js";
 import { academicHtml } from "../academic/render.js";
 import type { BibliographicEntry } from "../scholarly/model.js";
 import {
@@ -24,6 +24,7 @@ import { AcademicBlock, InlineFormula } from "../editor/academic.js";
 import { pastedGrid } from "../academic/delimited.js";
 import {
   newAcademic,
+  validateAcademic,
   equalWidths,
   type AcademicData,
   type AcademicKind,
@@ -114,6 +115,7 @@ export default function TextEditor({
     projectId,
     referenceContext,
     preparePaste,
+    validateNext,
   });
   callbacks.current = {
     onChange,
@@ -124,6 +126,7 @@ export default function TextEditor({
     projectId,
     referenceContext,
     preparePaste,
+    validateNext,
   };
   const [pasteError, setPasteError] = useState("");
   const suppressPasteUpdate = useRef(false);
@@ -306,6 +309,55 @@ export default function TextEditor({
       );
     }
   }
+  /** Inserta imágenes pegadas o soltadas con el mismo guardado que el diálogo. */
+  async function insertImages(
+    view: import("@tiptap/pm/view").EditorView,
+    files: File[],
+    at: number,
+  ) {
+    const before = view.state.doc;
+    try {
+      const nodes = [];
+      for (const file of files.slice(0, 10)) {
+        const data = validateAcademic({
+          kind: "image",
+          image: await readLogo(file),
+          alt: "",
+          caption: "",
+          widthPercent: 75,
+          align: "center",
+        });
+        academicHtml(data);
+        nodes.push(
+          view.state.schema.nodes.academicBlock!.create({
+            id: crypto.randomUUID(),
+            data,
+          }),
+        );
+      }
+      if (view.isDestroyed || !nodes.length) return;
+      // Si el documento cambió mientras se leía la imagen, usa el cursor actual.
+      let pos = view.state.doc === before ? at : view.state.selection.from;
+      let tr = view.state.tr;
+      for (const node of nodes) {
+        tr = tr.replaceRangeWith(pos, pos, node);
+        pos = tr.mapping.map(pos);
+      }
+      callbacks.current.validateNext(validateContent(tr.doc.toJSON()));
+      view.dispatch(tr.scrollIntoView());
+      setPasteError("");
+    } catch (error) {
+      setPasteError(
+        error instanceof Error
+          ? error.message
+          : "No se ha podido insertar la imagen. El documento se conserva.",
+      );
+    }
+  }
+  const imageFiles = (data: DataTransfer | null | undefined) =>
+    Array.from(data?.files ?? []).filter((file) =>
+      file.type.startsWith("image/"),
+    );
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -401,11 +453,32 @@ export default function TextEditor({
         }
         return false;
       },
+      handleDrop: (view, event, _slice, moved) => {
+        if (moved) return false;
+        const files = imageFiles(event.dataTransfer);
+        if (!files.length) return false;
+        event.preventDefault();
+        const pos =
+          view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ??
+          view.state.selection.from;
+        void insertImages(view, files, pos);
+        return true;
+      },
       handlePaste: (_view, event) => {
         const internal = event.clipboardData?.getData(CLIPBOARD_MIME);
         if (internal) {
           event.preventDefault();
           void pasteSelection(_view, internal);
+          return true;
+        }
+        // Solo imágenes sin texto: el pegado de texto sigue su camino normal.
+        const pastedImages = imageFiles(event.clipboardData);
+        if (
+          pastedImages.length &&
+          !event.clipboardData?.getData("text/plain").trim()
+        ) {
+          event.preventDefault();
+          void insertImages(_view, pastedImages, _view.state.selection.from);
           return true;
         }
         if (
