@@ -48,6 +48,7 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
   );
   const save = useSyncExternalStore(session.subscribe, () => session.state);
   const [outline, setOutline] = useState<OutlineItem[]>([]);
+  const [contentPages, setContentPages] = useState(1);
   const [editor, setEditor] = useState<Editor | null>(null);
   // Un único panel de ajustes con pestañas en lugar de cuatro ventanas.
   const [panel, setPanel] = useState<SettingsTab | null>(null);
@@ -389,6 +390,7 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
               session.update({ ...session.current, content })
             }
             onOutline={setOutline}
+            onPages={setContentPages}
             onReady={setEditor}
             onError={setEditorError}
             onSave={() => void session.flush().catch(() => {})}
@@ -449,7 +451,14 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
               {words.toLocaleString("es-ES")}{" "}
               {words === 1 ? "palabra" : "palabras"}
             </span>
-            <span>Guardado automático · A4</span>
+            <span>
+              ≈{" "}
+              {1 +
+                (project.scholarly.toc ? 1 : 0) +
+                contentPages +
+                (showBibliography ? 1 : 0)}{" "}
+              páginas · A4
+            </span>
             <span className="keyboard-hint">⌘ / Ctrl + S para guardar</span>
           </footer>
         </main>

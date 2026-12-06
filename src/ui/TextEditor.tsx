@@ -42,6 +42,7 @@ import TextAlign from "@tiptap/extension-text-align";
 import Placeholder from "@tiptap/extension-placeholder";
 import { validateContent, safeLink, type RichNode } from "../domain/project.js";
 import { BlockIdentity, PageBreak } from "../editor/extensions.js";
+import { Pagination } from "../editor/pagination.js";
 import { cleanPastedHtml } from "../editor/paste.js";
 import { Icon, type IconName } from "./Icons.js";
 import { Modal } from "./Modal.js";
@@ -122,6 +123,8 @@ interface Props {
   onChange: (content: RichNode) => void;
   validateNext: (content: RichNode) => void;
   onOutline: (items: OutlineItem[]) => void;
+  /** Número aproximado de hojas de la vista por páginas. */
+  onPages?: (pages: number) => void;
   onReady: (editor: Editor | null) => void;
   onError: (error: string) => void;
   onSave: () => void;
@@ -143,6 +146,7 @@ export default function TextEditor({
   validateNext,
   onChange,
   onOutline,
+  onPages,
   onReady,
   onError,
   onSave,
@@ -156,6 +160,7 @@ export default function TextEditor({
   const callbacks = useRef({
     onChange,
     onOutline,
+    onPages,
     onReady,
     onError,
     onSave,
@@ -167,6 +172,7 @@ export default function TextEditor({
   callbacks.current = {
     onChange,
     onOutline,
+    onPages,
     onReady,
     onError,
     onSave,
@@ -424,6 +430,9 @@ export default function TextEditor({
       Placeholder.configure({ placeholder: "Empieza a escribir aquí…" }),
       BlockIdentity,
       PageBreak,
+      Pagination.configure({
+        onPages: (pages) => callbacks.current.onPages?.(pages),
+      }),
       Citation.configure({
         onEdit: (pos, node) => setReference({ type: "citation", pos, node }),
       }),
@@ -1094,11 +1103,13 @@ export default function TextEditor({
         <div className="page-label">
           CONTENIDO <span>· Vista de escritura continua</span>
         </div>
-        <div className="writing-paper">
-          {top}
+        {top ? <div className="writing-paper sheet-page">{top}</div> : null}
+        <div className="writing-paper paged">
           <EditorContent editor={editor} />
-          {bottom}
         </div>
+        {bottom ? (
+          <div className="writing-paper sheet-page">{bottom}</div>
+        ) : null}
         <p className="writing-hint">
           Usa títulos para organizar tus apartados. La vista previa muestra las
           páginas del PDF.
