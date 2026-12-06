@@ -134,3 +134,18 @@ Fuentes: [fuentes de MathJax](https://docs.mathjax.org/en/latest/output/fonts.ht
 ## Editor visual de fórmulas · 6 de diciembre de 2026
 
 Con autorización del usuario se incorpora MathLive **0.111.4** (MIT, sin dependencias de ejecución) para el campo visual de fórmulas. Se carga solo al abrir el diálogo de fórmula. No usa CDN ni servicios remotos: reutiliza las fuentes KaTeX ya empaquetadas y tiene los sonidos desactivados. Las fórmulas se siguen guardando como LaTeX y se representan con KaTeX en el editor y el PDF. El inventario pasa a **235 entradas**, ninguna sin licencia declarada, y su aviso se conserva en `third-party/node_modules__mathlive`. Fuente: [documentación y licencia de MathLive](https://github.com/arnog/mathlive/blob/master/LICENSE.txt).
+
+## Logotipos de universidades incluidos · 6 de diciembre de 2026
+
+A petición expresa del usuario, la aplicación incluye los logotipos de las seis universidades del catálogo para que no haya que buscarlos. Al elegir una universidad se añade su logotipo a la portada; se puede quitar o sustituir por uno propio. Los archivos están en `src/institutions/logos/` y se sirven desde el propio sitio, sin peticiones externas. Son renderizados PNG de 960 px generados por Wikimedia Commons a partir de los SVG indicados:
+
+| Universidad | Archivo de origen | Licencia en Commons | Autoría indicada |
+|---|---|---|---|
+| UC3M | [File:Logo UC3M.svg](https://commons.wikimedia.org/wiki/File:Logo_UC3M.svg) | Dominio público · marca registrada | Manolin160 |
+| UPM | [File:Logo Universidad Politécnica de Madrid.svg](https://commons.wikimedia.org/wiki/File:Logo_Universidad_Polit%C3%A9cnica_de_Madrid.svg) | CC BY-SA 4.0 | Marion Moseby |
+| UCM | [File:Escudo de la Universidad Complutense de Madrid.svg](https://commons.wikimedia.org/wiki/File:Escudo_de_la_Universidad_Complutense_de_Madrid.svg) | CC BY-SA 3.0 · marca registrada | Comedi |
+| UAM | [File:MarcaUAM AhorizontalColor imp.svg](https://commons.wikimedia.org/wiki/File:MarcaUAM_AhorizontalColor_imp.svg) | Dominio público · marca registrada | Universidad Autónoma de Madrid |
+| URJC | [File:URJC logo.svg](https://commons.wikimedia.org/wiki/File:URJC_logo.svg) | Dominio público · marca registrada | URJC; SVG de CMetalCore |
+| UAH | [File:Universidad de Alcalá (2021) logotipo (cropped).svg](https://commons.wikimedia.org/wiki/File:Universidad_de_Alcal%C3%A1_(2021)_logotipo_(cropped).svg) | Dominio público | Universidad de Alcalá |
+
+La licencia de derechos de autor no autoriza el uso de la marca: los logotipos siguen siendo marcas de cada universidad, que puede regular su uso. Se incluyen solo para que el estudiante identifique su propia universidad en la portada de su trabajo. La aplicación no declara afiliación ni aprobación oficial. Los archivos con CC BY-SA conservan esa licencia y su atribución en esta tabla.

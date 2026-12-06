@@ -6,8 +6,10 @@ import {
 } from "../templates/catalog.js";
 import {
   institutionName,
+  UNIVERSITIES,
   type InstitutionId,
 } from "../institutions/catalog.js";
+import { catalogLogo } from "../institutions/logos.js";
 import { withInstitution } from "../templates/selection.js";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -106,11 +108,22 @@ export default function Dashboard({
     e.preventDefault();
     await action(async () => {
       if (dialog?.type === "create") {
+        const base = withInstitution(
+          createProject(title, author, institution),
+          setup.institutionId,
+        );
+        const university = UNIVERSITIES.find(
+          (u) => u.id === setup.institutionId,
+        );
+        // El logotipo incluido es opcional: si falla, se crea sin él.
+        const logo = university
+          ? await catalogLogo(university.id, university.shortName).catch(
+              () => null,
+            )
+          : null;
         const doc = await repository.create({
-          ...withInstitution(
-            createProject(title, author, institution),
-            setup.institutionId,
-          ),
+          ...base,
+          cover: { ...base.cover, logo },
           presentation: { ...setup.presentation },
         });
         setDialog(null);

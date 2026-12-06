@@ -6,6 +6,8 @@ import {
   withInstitution,
 } from "../templates/selection.js";
 import { readLogo } from "../transfer/logo.js";
+import { UNIVERSITIES, type InstitutionId } from "../institutions/catalog.js";
+import { catalogLogo, isCatalogLogo } from "../institutions/logos.js";
 import InstitutionField from "./InstitutionField.js";
 import AppearancePicker from "./AppearancePicker.js";
 import { Icon } from "./Icons.js";
@@ -53,6 +55,43 @@ export default function DesignPanel({
       if (mounted.current) setLoading(false);
     }
   }
+  const university = UNIVERSITIES.find((u) => u.id === project.institutionId);
+  /** Pone el logotipo incluido de la universidad elegida. */
+  async function applyCatalogLogo(id: InstitutionId) {
+    const entry = UNIVERSITIES.find((u) => u.id === id);
+    if (!entry) return;
+    setLoading(true);
+    setError("");
+    try {
+      const logo = await catalogLogo(id, entry.shortName);
+      if (!mounted.current || latest.current.institutionId !== id) return;
+      onChange(
+        validateProject({
+          ...latest.current,
+          cover: { ...latest.current.cover, logo },
+        }),
+      );
+    } catch (e) {
+      if (mounted.current)
+        setError(
+          e instanceof Error ? e.message : "No se ha podido cargar el logotipo.",
+        );
+    } finally {
+      if (mounted.current) setLoading(false);
+    }
+  }
+  async function selectUniversity(id: InstitutionId) {
+    const current = latest.current.cover.logo;
+    const next = withInstitution(latest.current, id);
+    // Un logotipo propio se respeta; uno incluido sigue a la universidad.
+    const replace = current === null || isCatalogLogo(current);
+    latest.current =
+      id === "custom" && isCatalogLogo(current)
+        ? { ...next, cover: { ...next.cover, logo: null } }
+        : next;
+    onChange(latest.current);
+    if (id !== "custom" && replace) await applyCatalogLogo(id);
+  }
   return (
     <aside
       className="cover-panel design-panel"
@@ -74,7 +113,7 @@ export default function DesignPanel({
       </div>
       <InstitutionField
         value={project.institutionId}
-        onChange={(id) => onChange(withInstitution(project, id))}
+        onChange={(id) => void selectUniversity(id)}
       />
       <AppearancePicker
         value={project.presentation}
@@ -84,8 +123,8 @@ export default function DesignPanel({
       <div className="logo-upload">
         <h3>Logotipo de portada</h3>
         <p>
-          Utiliza un archivo cuyo uso tengas autorizado. Se guardará en este
-          dispositivo.
+          Al elegir una universidad se añade su logotipo. También puedes subir
+          el tuyo; se guarda solo en este dispositivo.
         </p>
         {project.cover.logo ? (
           <div className="logo-preview">
@@ -132,6 +171,15 @@ export default function DesignPanel({
             e.target.value = "";
           }}
         />
+        {university && !isCatalogLogo(project.cover.logo) ? (
+          <button
+            className="text-button"
+            disabled={loading}
+            onClick={() => void applyCatalogLogo(university.id)}
+          >
+            Usar el logotipo de la {university.shortName}
+          </button>
+        ) : null}
         <small>PNG, JPEG o WebP · Hasta 5 MB</small>
         {error ? (
           <p role="alert" className="notice error">

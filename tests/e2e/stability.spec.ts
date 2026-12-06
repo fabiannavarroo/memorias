@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { stabilityFixture } from "../stability-fixture.js";
 const out = resolve("output/pdf");
 import { test, expect, chromium, type Page } from "@playwright/test";
+import { openSettings, closeSettings } from "./settings.js";
 import { readFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { scholarlyFixture } from "../scholarly-fixture.js";
 import { exportBackup } from "../../src/transfer/backup.js";
@@ -202,15 +203,11 @@ test("Documento largo: edición, reinicio del navegador, copia independiente y d
       ["academica-clasica", "Académica clásica"],
       ["tecnica-minimalista", "Técnica minimalista"],
     ]) {
-      await page
-        .getByRole("button", { name: "Universidad y diseño" })
-        .click();
+      await openSettings(page, "Universidad");
       await page
         .getByRole("button", { name: `Usar plantilla ${name}`, exact: true })
         .click();
-      await page
-        .getByRole("button", { name: "Cerrar panel de diseño" })
-        .click();
+      await closeSettings(page);
       const t = Date.now(),
         download = page.waitForEvent("download");
       await page

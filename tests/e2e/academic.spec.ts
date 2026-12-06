@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openSettings, closeSettings } from "./settings.js";
 import { readFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createProject, type Project } from "../../src/domain/project.js";
@@ -308,13 +309,11 @@ test("Documento académico completo se copia, recupera y exporta en tres estilos
     ["tecnica-minimalista", "Técnica minimalista"],
     ["academica-moderna", "Académica moderna"],
   ]) {
-    await page
-      .getByRole("button", { name: "Universidad y diseño" })
-      .click();
+    await openSettings(page, "Universidad");
     await page
       .getByRole("button", { name: `Usar plantilla ${name}`, exact: true })
       .click();
-    await page.getByRole("button", { name: "Cerrar panel de diseño" }).click();
+    await closeSettings(page);
     await saved(page);
     const pending = page.waitForEvent("download");
     await page

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openSettings, closeSettings } from "./settings.js";
 import { readFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { scholarlyFixture } from "../scholarly-fixture.js";
@@ -28,12 +29,7 @@ async function open(page: Page, p = createProject("Bibliografía ficticia")) {
   return p;
 }
 async function panel(page: Page) {
-  const button = page.getByRole("button", {
-    name: "Bibliografía e índice",
-    exact: true,
-  });
-  if ((await button.getAttribute("aria-expanded")) !== "true")
-    await button.click();
+  await openSettings(page, "Referencias");
 }
 async function snapshot(page: Page): Promise<Project> {
   await saved(page);
@@ -76,9 +72,7 @@ test("Bibliografía manual, citas numéricas, reordenación y recuperación sin 
       .getByRole("button", { name: "Guardar ficha", exact: true })
       .click();
   }
-  await page
-    .getByRole("button", { name: "Cerrar bibliografía e índice", exact: true })
-    .click();
+  await closeSettings(page);
   await insert(page, "Cita bibliográfica");
   await page
     .getByLabel("Referencia bibliográfica", { exact: true })
@@ -216,13 +210,11 @@ test("Índice y bibliografía se exportan en tres plantillas con números reales
     ["tecnica-minimalista", "Técnica minimalista"],
     ["academica-moderna", "Académica moderna"],
   ]) {
-    await page
-      .getByRole("button", { name: "Universidad y diseño" })
-      .click();
+    await openSettings(page, "Universidad");
     await page
       .getByRole("button", { name: `Usar plantilla ${name}`, exact: true })
       .click();
-    await page.getByRole("button", { name: "Cerrar panel de diseño" }).click();
+    await closeSettings(page);
     const pending = page.waitForEvent("download");
     await page
       .getByRole("button", { name: "Exportar PDF", exact: true })
@@ -251,9 +243,7 @@ test("Índice de varias páginas y cambio de orientación vuelven a paginar los 
   const pending = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exportar PDF", exact: true }).click();
   await (await pending).saveAs(resolve(out, "fase-5-indice-largo.pdf"));
-  await page
-    .getByRole("button", { name: "Personalizar", exact: true })
-    .click();
+  await openSettings(page, "Estilo");
   await page.getByText("Página y márgenes", { exact: true }).click();
   await page
     .getByLabel("Orientación A4", { exact: true })

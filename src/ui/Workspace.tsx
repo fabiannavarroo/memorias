@@ -19,13 +19,22 @@ import { repository, storageError } from "../persistence/repository.js";
 import { downloadBackup, downloadBlob, fileName } from "../transfer/backup.js";
 import TextEditor, { type OutlineItem } from "./TextEditor.js";
 import DesignPanel from "./DesignPanel.js";
-import { getTemplate } from "../templates/catalog.js";
-import CoverPanel from "./CoverPanel.js";
 import { BibliographyBlock, CoverSheet, TocBlock } from "./SheetBlocks.js";
 import { upsertReference } from "./EntryForm.js";
 import { Icon } from "./Icons.js";
 import { Modal } from "./Modal.js";
 import { requestPdf } from "./pdf-client.js";
+type SettingsTab = "design" | "style" | "scholarly";
+const SETTINGS_TABS: [SettingsTab, string][] = [
+  ["design", "Universidad"],
+  ["style", "Estilo"],
+  ["scholarly", "Referencias"],
+];
+/** Lleva a la vista un bloque de la hoja sin mover el cursor del texto. */
+const reveal = (selector: string) =>
+  document
+    .querySelector(selector)
+    ?.scrollIntoView({ behavior: "smooth", block: "start" });
 interface Props {
   initial: Project;
   onHome: () => Promise<void>;
@@ -40,10 +49,8 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
   const save = useSyncExternalStore(session.subscribe, () => session.state);
   const [outline, setOutline] = useState<OutlineItem[]>([]);
   const [editor, setEditor] = useState<Editor | null>(null);
-  const [showCover, setShowCover] = useState(false);
-  const [showDesign, setShowDesign] = useState(false);
-  const [showStyle, setShowStyle] = useState(false);
-  const [showScholarly, setShowScholarly] = useState(false);
+  // Un único panel de ajustes con pestañas en lugar de cuatro ventanas.
+  const [panel, setPanel] = useState<SettingsTab | null>(null);
   const [bibliographyOpen, setBibliographyOpen] = useState(false);
   const updateScholarly = (scholarly: Project["scholarly"]) =>
     session.update({ ...session.current, scholarly });
@@ -147,13 +154,20 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
       pdfAbort.current = null;
     }
   }
+  const showBibliography =
+    project.scholarly.bibliography &&
+    (bibliographyOpen || project.scholarly.references.length > 0);
+  function showTab(tab: SettingsTab) {
+    if (tab === "scholarly" && editor) ensureBlockIds(editor);
+    setPanel(tab);
+  }
   const words = plainText(project.content)
     .trim()
     .split(/\s+/)
     .filter(Boolean).length;
   return (
     <div
-      className={`workspace document-theme ${showCover || showDesign || showStyle || showScholarly ? "with-cover" : ""}`}
+      className={`workspace document-theme ${panel ? "with-cover" : ""}`}
       data-template={project.presentation.templateId}
       data-table-style={resolveStyle(project.presentation).tableStyle}
       data-orientation={resolveStyle(project.presentation).orientation}
@@ -204,6 +218,15 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
           </div>
         </div>
         <div className="workspace-actions">
+          <button
+            className={`button secondary settings-button ${panel ? "active" : ""}`}
+            aria-label="Ajustes"
+            aria-expanded={panel !== null}
+            onClick={() => setPanel((v) => (v ? null : "design"))}
+          >
+            <Icon name="settings" />
+            <span>Ajustes</span>
+          </button>
           <button
             className="button secondary copy-button"
             aria-label="Guardar copia"
@@ -269,21 +292,23 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
         <aside className="outline-panel">
           <span className="eyebrow">ESTRUCTURA</span>
           <h2>Tu documento</h2>
-          <button
-            className={`outline-cover ${showCover ? "active" : ""}`}
-            aria-expanded={showCover}
-            onClick={() => {
-              setShowCover((v) => !v);
-              setShowDesign(false);
-              setShowStyle(false);
-              setShowScholarly(false);
-            }}
-          >
-            <Icon name="documents" />
-            Portada
-          </button>
-          <div className="outline-divider" />
           <nav aria-label="Apartados del documento">
+            <button
+              className="outline-link outline-special"
+              onClick={() => reveal(".cover-sheet")}
+            >
+              <Icon name="documents" size={14} />
+              Portada
+            </button>
+            {project.scholarly.toc ? (
+              <button
+                className="outline-link outline-special"
+                onClick={() => reveal(".sheet-toc")}
+              >
+                <Icon name="toc" size={14} />
+                Índice
+              </button>
+            ) : null}
             {outline.length ? (
               outline.map((item) => (
                 <button
@@ -308,6 +333,15 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
                 Los títulos que añadas al texto aparecerán aquí.
               </p>
             )}
+            {showBibliography ? (
+              <button
+                className="outline-link outline-special"
+                onClick={() => reveal(".sheet-bibliography")}
+              >
+                <Icon name="book" size={14} />
+                Bibliografía
+              </button>
+            ) : null}
           </nav>
           <button
             className="text-button add-heading"
@@ -335,68 +369,6 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
           </div>
         </aside>
         <main className="editor-main" aria-label="Editor académico">
-          <div className="document-subbar">
-            <span>
-              <Icon name="documents" size={15} />
-              {getTemplate(project.presentation.templateId).name}{" "}
-              <span className="muted">/ Contenido</span>
-            </span>
-            <div className="document-design-actions">
-              <button
-                className={`text-button ${showScholarly ? "active" : ""}`}
-                aria-expanded={showScholarly}
-                onClick={() => {
-                  if (editor) ensureBlockIds(editor);
-                  setShowScholarly((v) => !v);
-                  setShowCover(false);
-                  setShowDesign(false);
-                  setShowStyle(false);
-                }}
-              >
-                <Icon name="book" size={16} />
-                Bibliografía e índice
-              </button>
-              <button
-                className={`text-button ${showStyle ? "active" : ""}`}
-                aria-expanded={showStyle}
-                onClick={() => {
-                  setShowStyle((v) => !v);
-                  setShowScholarly(false);
-                  setShowDesign(false);
-                  setShowCover(false);
-                }}
-              >
-                <Icon name="palette" size={16} />
-                Personalizar
-              </button>
-              <button
-                className={`text-button ${showDesign ? "active" : ""}`}
-                aria-expanded={showDesign}
-                onClick={() => {
-                  setShowDesign((v) => !v);
-                  setShowStyle(false);
-                  setShowScholarly(false);
-                  setShowCover(false);
-                }}
-              >
-                <Icon name="university" size={16} />
-                <span>Universidad y diseño</span>
-              </button>
-              <button
-                className={`text-button subbar-cover ${showCover ? "active" : ""}`}
-                aria-expanded={showCover}
-                onClick={() => {
-                  setShowCover((v) => !v);
-                  setShowDesign(false);
-                  setShowStyle(false);
-                  setShowScholarly(false);
-                }}
-              >
-                <Icon name="documents" size={16} />
-                Portada
-              </button>
-            </div>
-          </div>
           <TextEditor
             content={initial.content}
             projectId={project.id}
@@ -481,50 +453,94 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
             <span className="keyboard-hint">⌘ / Ctrl + S para guardar</span>
           </footer>
         </main>
-        {showScholarly ? (
-          <ScholarlyPanel
-            value={project.scholarly}
-            context={references}
-            onChange={(scholarly) =>
-              session.update({ ...session.current, scholarly })
-            }
-            onClose={() => setShowScholarly(false)}
-            onCite={(id) => {
-              editor
-                ?.chain()
-                .focus()
-                .insertContent({
-                  type: "citation",
-                  attrs: {
-                    id: crypto.randomUUID(),
-                    referenceId: id,
-                    locator: "",
-                  },
-                })
-                .run();
+        {panel ? (
+          <div
+            className="settings-dock"
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && !e.defaultPrevented) {
+                setPanel(null);
+                document.querySelector<HTMLElement>(".settings-button")?.focus();
+              }
             }}
-          />
-        ) : null}
-        {showStyle ? (
-          <StylePanel
-            project={project}
-            onChange={(next) => session.update(next)}
-            onClose={() => setShowStyle(false)}
-          />
-        ) : null}
-        {showDesign ? (
-          <DesignPanel
-            project={project}
-            onChange={(next) => session.update(next)}
-            onClose={() => setShowDesign(false)}
-          />
-        ) : null}
-        {showCover ? (
-          <CoverPanel
-            project={project}
-            onChange={(next) => session.update(next)}
-            onClose={() => setShowCover(false)}
-          />
+          >
+            <div
+              className="settings-tabs"
+              role="tablist"
+              aria-label="Ajustes del documento"
+              onKeyDown={(e) => {
+                if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                const i = SETTINGS_TABS.findIndex(([id]) => id === panel);
+                const next =
+                  SETTINGS_TABS[
+                    (i + (e.key === "ArrowRight" ? 1 : -1) + SETTINGS_TABS.length) %
+                      SETTINGS_TABS.length
+                  ]![0];
+                showTab(next);
+                requestAnimationFrame(() =>
+                  document
+                    .querySelector<HTMLElement>(`#settings-tab-${next}`)
+                    ?.focus(),
+                );
+              }}
+            >
+              {SETTINGS_TABS.map(([id, label]) => (
+                <button
+                  key={id}
+                  id={`settings-tab-${id}`}
+                  role="tab"
+                  aria-selected={panel === id}
+                  tabIndex={panel === id ? 0 : -1}
+                  onClick={() => showTab(id)}
+                >
+                  {label}
+                </button>
+              ))}
+              <button
+                className="icon-button settings-close"
+                aria-label="Cerrar ajustes"
+                title="Cerrar ajustes"
+                onClick={() => setPanel(null)}
+              >
+                <Icon name="close" size={16} />
+              </button>
+            </div>
+            {panel === "scholarly" ? (
+              <ScholarlyPanel
+                value={project.scholarly}
+                context={references}
+                onChange={(scholarly) =>
+                  session.update({ ...session.current, scholarly })
+                }
+                onClose={() => setPanel(null)}
+                onCite={(id) => {
+                  editor
+                    ?.chain()
+                    .focus()
+                    .insertContent({
+                      type: "citation",
+                      attrs: {
+                        id: crypto.randomUUID(),
+                        referenceId: id,
+                        locator: "",
+                      },
+                    })
+                    .run();
+                }}
+              />
+            ) : panel === "style" ? (
+              <StylePanel
+                project={project}
+                onChange={(next) => session.update(next)}
+                onClose={() => setPanel(null)}
+              />
+            ) : (
+              <DesignPanel
+                project={project}
+                onChange={(next) => session.update(next)}
+                onClose={() => setPanel(null)}
+              />
+            )}
+          </div>
         ) : null}
       </div>
       {pdfBusy ? (

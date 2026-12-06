@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openSettings, closeSettings } from "./settings.js";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { TEMPLATES, COVERS } from "../../src/templates/catalog.js";
@@ -64,11 +65,7 @@ async function storedProject(page: Page): Promise<Project> {
   );
 }
 async function design(page: Page) {
-  const button = page.getByRole("button", {
-    name: "Universidad y diseño",
-  });
-  if ((await button.getAttribute("aria-expanded")) !== "true")
-    await button.click();
+  await openSettings(page, "Universidad");
 }
 
 test("Crear eligiendo universidad, plantilla y portada; seis universidades disponibles", async ({
@@ -174,7 +171,7 @@ test("Cambiar las tres plantillas, las tres portadas y las seis universidades co
     page.getByRole("button", { name: "Usar plantilla Técnica minimalista" }),
   ).toHaveAttribute("aria-pressed", "true");
   expect((await snapshot(page)).content).toEqual(before.content);
-  await page.getByRole("button", { name: "Cerrar panel de diseño" }).click();
+  await closeSettings(page);
   await expect(
     page
       .getByRole("textbox", { name: "Contenido del documento" })
@@ -418,7 +415,7 @@ test("Pantalla estrecha: escoger diseño y guardar sin desbordamiento", async ({
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await page.getByRole("button", { name: "Cerrar panel de diseño" }).click();
+  await closeSettings(page);
   await expect(
     page.getByRole("textbox", { name: "Contenido del documento" }),
   ).toContainText("FIN-FASE-2");

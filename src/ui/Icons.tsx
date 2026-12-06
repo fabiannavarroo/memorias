@@ -25,7 +25,23 @@ const paths = {
     "M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-1.4 1-2 2.3-2H19a2 2 0 0 0 2-2 9 9 0 0 0-9-9z M7.5 11h.01 M10.5 7.5h.01 M15 7.5h.01",
   save: "M5 3h11l3 3v15H5z M8 3v6h8V3 M8 21v-7h8v7",
   restore: "M3 10a9 9 0 1 1 0 5 M3 4v6h6 M12 7v5l3 2",
+  alignLeft: "M4 6h16 M4 10h10 M4 14h16 M4 18h10",
+  alignCenter: "M4 6h16 M7 10h10 M4 14h16 M7 18h10",
+  alignRight: "M4 6h16 M10 10h10 M4 14h16 M10 18h10",
+  alignJustify: "M4 6h16 M4 10h16 M4 14h16 M4 18h16",
+  formula: "M18 5H7l5 7-5 7h11",
+  table: "M4 5h16v14H4z M4 10h16 M4 15h16 M10 5v14",
+  image: "M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M15 9h.01",
+  chart: "M4 4v16h16 M8 16v-5 M12 16V8 M16 16v-3",
+  quote:
+    "M6 7h4v4H6z M10 11c0 3-1.5 5-4 6 M14 7h4v4h-4z M18 11c0 3-1.5 5-4 6",
+  crossReference: "M11 13l9-9 M14 4h6v6 M18 14v6H4V6h6",
+  pageBreak: "M5 4v5h14V4 M5 20v-5h14v5 M3 12h3 M10 12h4 M18 12h3",
+  strike: "M4 12h16 M16 7a4 3 0 0 0-8 0c0 2 2 3 4 3 M8 16a4 3 0 0 0 8 0",
+  code: "M8 8l-4 4 4 4 M16 8l4 4-4 4",
+  toc: "M4 6h2 M9 6h11 M6 12h2 M11 12h9 M6 18h2 M11 18h9",
 } as const;
+export type IconName = keyof typeof paths;
 export function Icon({
   name,
   size = 18,

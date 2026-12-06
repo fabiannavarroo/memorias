@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openSettings } from "./settings.js";
 import { readFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { phase2Fixture } from "../phase2-fixture.js";
@@ -25,9 +26,7 @@ async function open(page: Page) {
   await page
     .getByRole("button", { name: `Abrir ${p.title}`, exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Personalizar", exact: true })
-    .click();
+  await openSettings(page, "Estilo");
   return p;
 }
 async function snapshot(page: Page): Promise<Project> {
@@ -82,9 +81,7 @@ test("Personalizar, recargar, copiar e importar conserva todo el contenido y las
   });
   await page.reload();
   await expect(editor).toBeVisible();
-  await page
-    .getByRole("button", { name: "Personalizar", exact: true })
-    .click();
+  await openSettings(page, "Estilo");
   await section(page, "Tipografía y espaciado");
   await expect(page.getByLabel("Texto (pt)", { exact: true })).toHaveValue(
     "12",
@@ -166,9 +163,7 @@ test("Mis estilos se guarda, duplica, renombra y aplica a otro documento sin cam
     .getByRole("textbox", { name: "Contenido del documento" })
     .fill("Texto ajeno al estilo que se debe conservar.");
   await saved(page);
-  await page
-    .getByRole("button", { name: "Personalizar", exact: true })
-    .click();
+  await openSettings(page, "Estilo");
   await section(page, "Mis estilos");
   await page
     .getByLabel("Estilos guardados")
@@ -222,9 +217,7 @@ test("Los campos inválidos no alteran el estilo y cambiar de plantilla conserva
     "11.3",
   );
   await page.getByLabel("Texto (pt)", { exact: true }).fill("13");
-  await page
-    .getByRole("button", { name: "Universidad y diseño" })
-    .click();
+  await openSettings(page, "Universidad");
   await page
     .getByRole("button", {
       name: "Usar plantilla Técnica minimalista",

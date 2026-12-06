@@ -345,8 +345,7 @@ test("Formato de listas, enlaces, deshacer y saltos de página", async ({
   await saved(page);
   await content.press("ControlOrMeta+a");
   await content.press("ArrowRight");
-  await page.getByLabel("Más herramientas", { exact: true }).click();
-  await page.getByRole("button", { name: "Insertar salto de página" }).click();
+  await page.getByRole("button", { name: "Salto de página", exact: true }).click();
   await expect(content.locator("[data-page-break]")).toHaveCount(1);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await saved(page);

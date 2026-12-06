@@ -1,4 +1,4 @@
-/** Catálogo nominal. No contiene logotipos ni declara formatos oficiales. */
+/** Catálogo nominal. Los logotipos incluidos están en logos.ts. */
 export const UNIVERSITIES = [
   {
     id: "uc3m",

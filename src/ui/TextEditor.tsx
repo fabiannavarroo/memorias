@@ -43,9 +43,9 @@ import Placeholder from "@tiptap/extension-placeholder";
 import { validateContent, safeLink, type RichNode } from "../domain/project.js";
 import { BlockIdentity, PageBreak } from "../editor/extensions.js";
 import { cleanPastedHtml } from "../editor/paste.js";
-import { Icon } from "./Icons.js";
+import { Icon, type IconName } from "./Icons.js";
 import { Modal } from "./Modal.js";
-import { closeMenuOnEscape, normalizeSearch } from "./menu.js";
+import { normalizeSearch } from "./menu.js";
 import {
   SlashMenu,
   MentionMenu,
@@ -77,6 +77,22 @@ const INSERT_ITEMS = [
   },
 ] as const;
 type InsertItem = (typeof INSERT_ITEMS)[number];
+const INSERT_ICONS = {
+  formula: "formula",
+  table: "table",
+  image: "image",
+  chart: "chart",
+  citation: "quote",
+  crossReference: "crossReference",
+  toc: "toc",
+  bibliography: "book",
+} as const satisfies Record<InsertItem["id"], IconName>;
+const ALIGNS = [
+  ["left", "Alinear a la izquierda", "alignLeft"],
+  ["center", "Centrar", "alignCenter"],
+  ["right", "Alinear a la derecha", "alignRight"],
+  ["justify", "Justificar", "alignJustify"],
+] as const;
 type MenuKind = "slash" | "mention";
 interface MenuItem {
   id: string;
@@ -603,6 +619,9 @@ export default function TextEditor({
       bold: e?.isActive("bold") ?? false,
       italic: e?.isActive("italic") ?? false,
       underline: e?.isActive("underline") ?? false,
+      strike: e?.isActive("strike") ?? false,
+      quote: e?.isActive("blockquote") ?? false,
+      code: e?.isActive("codeBlock") ?? false,
       bullet: e?.isActive("bulletList") ?? false,
       ordered: e?.isActive("orderedList") ?? false,
       heading: e?.isActive("heading", { level: 1 })
@@ -919,6 +938,44 @@ export default function TextEditor({
         <div className="tool-group">
           <button
             className="tool"
+            title="Tachado"
+            aria-label="Tachado"
+            aria-pressed={state.strike}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => editor.chain().focus().toggleStrike().run()}
+          >
+            <Icon name="strike" />
+          </button>
+          <button
+            className="tool"
+            title="Cita textual"
+            aria-label="Cita textual"
+            aria-pressed={state.quote}
+            onClick={() => editor.chain().focus().toggleBlockquote().run()}
+          >
+            <Icon name="quote" />
+          </button>
+          <button
+            className="tool"
+            title="Bloque de código"
+            aria-label="Bloque de código"
+            aria-pressed={state.code}
+            onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+          >
+            <Icon name="code" />
+          </button>
+          <button
+            className="tool"
+            title="Añadir o editar enlace"
+            aria-label="Añadir o editar enlace"
+            onClick={link}
+          >
+            <Icon name="link" />
+          </button>
+        </div>
+        <div className="tool-group">
+          <button
+            className="tool"
             title="Lista con viñetas"
             aria-label="Lista con viñetas"
             aria-pressed={state.bullet}
@@ -935,98 +992,63 @@ export default function TextEditor({
           >
             1.
           </button>
-          <select
-            aria-label="Alineación del texto"
-            className="align-select"
-            value={state.align}
-            onChange={(e) =>
-              editor.chain().focus().setTextAlign(e.target.value).run()
+        </div>
+        <div
+          className="tool-group"
+          role="group"
+          aria-label="Alineación del texto"
+        >
+          {ALIGNS.map(([value, label, icon]) => (
+            <button
+              key={value}
+              className="tool"
+              title={label}
+              aria-label={label}
+              aria-pressed={state.align === value}
+              onClick={() => editor.chain().focus().setTextAlign(value).run()}
+            >
+              <Icon name={icon} />
+            </button>
+          ))}
+        </div>
+      </div>
+      <div
+        className="editor-toolbar insert-bar"
+        role="toolbar"
+        aria-label="Insertar en el documento"
+      >
+        <span className="insert-bar-label" aria-hidden="true">
+          Insertar
+        </span>
+        {INSERT_ITEMS.map((item) => (
+          <button
+            key={item.id}
+            className="insert-tool"
+            onClick={() =>
+              runInsert(
+                item,
+                editor.state.selection.from,
+                editor.state.selection.to,
+              )
             }
           >
-            <option value="left">Izquierda</option>
-            <option value="center">Centrado</option>
-            <option value="right">Derecha</option>
-            <option value="justify">Justificado</option>
-          </select>
-        </div>
-        <div className="tool-group academic-insert">
-          <details className="more-tools" onKeyDown={closeMenuOnEscape}>
-            <summary>Insertar</summary>
-            <div className="menu-panel">
-              {INSERT_ITEMS.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={(e) => {
-                    runInsert(
-                      item,
-                      editor.state.selection.from,
-                      editor.state.selection.to,
-                    );
-                    e.currentTarget.closest("details")?.removeAttribute("open");
-                  }}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </details>
-        </div>
-        <div className="tool-group">
-          <button
-            className="tool"
-            title="Añadir o editar enlace"
-            aria-label="Añadir o editar enlace"
-            onClick={link}
-          >
-            <Icon name="link" />
+            <Icon name={INSERT_ICONS[item.id]} size={16} />
+            {item.label}
           </button>
-          <details className="more-tools" onKeyDown={closeMenuOnEscape}>
-            <summary aria-label="Más herramientas" title="Más herramientas">
-              <Icon name="more" />
-            </summary>
-            <div className="menu-panel">
-              <button
-                onClick={(e) => {
-                  editor.chain().focus().toggleBlockquote().run();
-                  e.currentTarget.closest("details")?.removeAttribute("open");
-                }}
-              >
-                Cita textual
-              </button>
-              <button
-                onClick={(e) => {
-                  editor.chain().focus().toggleCodeBlock().run();
-                  e.currentTarget.closest("details")?.removeAttribute("open");
-                }}
-              >
-                Bloque de código
-              </button>
-              <button
-                onClick={(e) => {
-                  editor.chain().focus().toggleStrike().run();
-                  e.currentTarget.closest("details")?.removeAttribute("open");
-                }}
-              >
-                Tachado
-              </button>
-              <button
-                onClick={(e) => {
-                  editor
-                    .chain()
-                    .focus()
-                    .insertContent([
-                      { type: "pageBreak" },
-                      { type: "paragraph" },
-                    ])
-                    .run();
-                  e.currentTarget.closest("details")?.removeAttribute("open");
-                }}
-              >
-                Insertar salto de página
-              </button>
-            </div>
-          </details>
-        </div>
+        ))}
+        <button
+          className="insert-tool"
+          onClick={() =>
+            editor
+              .chain()
+              .focus()
+              .insertContent([{ type: "pageBreak" }, { type: "paragraph" }])
+              .run()
+          }
+        >
+          <Icon name="pageBreak" size={16} />
+          Salto de página
+        </button>
       </div>
       {slash ? (
         <div
