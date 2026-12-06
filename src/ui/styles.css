@@ -2625,6 +2625,50 @@ summary::-webkit-details-marker {
   background: var(--ink);
   border-radius: 4px;
 }
+.math-visual-host {
+  min-height: 52px;
+}
+.math-visual {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 10px;
+  font-size: 22px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--control-bg);
+}
+.math-visual:focus-within {
+  outline: 2px solid var(--blue-ink);
+  outline-offset: 1px;
+}
+.math-structures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 12px;
+}
+.math-matrix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+.math-matrix legend {
+  font-size: 12px;
+  font-weight: 550;
+  padding: 0 4px;
+}
+.math-matrix .field {
+  margin: 0;
+}
+.math-matrix input[type="number"] {
+  width: 64px;
+}
 .card-restore {
   margin: 0 10px 8px;
 }

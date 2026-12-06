@@ -1,4 +1,4 @@
-import { FORMULA_PARTS as formulaParts } from "../academic/formulas.js";
+import FormulaFields from "./FormulaFields.js";
 import { useState, useMemo, type FormEvent } from "react";
 import type { RichNode } from "../domain/project.js";
 import {
@@ -8,7 +8,6 @@ import {
   validateAcademic,
   type AcademicKind,
   type AcademicData,
-  type FormulaData,
   type TableData,
   type ChartData,
   type ImageData,
@@ -17,148 +16,6 @@ import { academicHtml } from "../academic/render.js";
 import { readLogo } from "../transfer/logo.js";
 import { Modal } from "./Modal.js";
 import { DataGrid, DataImport } from "./DataGrid.js";
-function FormulaFields({
-  data,
-  onChange,
-}: {
-  data: FormulaData;
-  onChange: (v: FormulaData) => void;
-}) {
-  const [part, setPart] = useState(data.structure?.part ?? 0),
-    [fields, setFields] = useState(
-      Array.from({ length: 4 }, (_, i) => data.structure?.fields[i] ?? ""),
-    );
-  const template = formulaParts[part]!;
-  return (
-    <>
-      <label className="field">
-        Estructura matemática
-        <select
-          aria-label="Estructura matemática"
-          value={part}
-          onChange={(e) => {
-            setPart(Number(e.target.value));
-            setFields(["", "", "", ""]);
-          }}
-        >
-          {formulaParts.map((p, i) => (
-            <option key={p.name} value={i}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="academic-fields">
-        {template.labels.map((label, i) => (
-          <label className="field" key={`${part}-${i}`}>
-            {label}
-            <input
-              maxLength={200}
-              value={fields[i]}
-              onChange={(e) =>
-                setFields(fields.map((v, j) => (j === i ? e.target.value : v)))
-              }
-            />
-          </label>
-        ))}
-      </div>
-      <div className="grid-actions">
-        <button
-          type="button"
-          className="button secondary"
-          onClick={() =>
-            onChange({
-              ...data,
-              latex: template.build(fields),
-              structure: {
-                part,
-                fields: fields.slice(0, template.labels.length),
-              },
-            })
-          }
-        >
-          Usar estructura
-        </button>
-        <button
-          type="button"
-          className="text-button"
-          onClick={() =>
-            onChange({
-              kind: "formula",
-              display: data.display,
-              latex: data.latex + " " + template.build(fields),
-            })
-          }
-        >
-          Añadir estructura al final
-        </button>
-      </div>
-      <div className="math-symbols">
-        {[
-          ["α", "\\alpha"],
-          ["β", "\\beta"],
-          ["γ", "\\gamma"],
-          ["δ", "\\delta"],
-          ["θ", "\\theta"],
-          ["λ", "\\lambda"],
-          ["μ", "\\mu"],
-          ["π", "\\pi"],
-          ["σ", "\\sigma"],
-          ["ω", "\\omega"],
-          ["∞", "\\infty"],
-          ["±", "\\pm"],
-          ["×", "\\times"],
-          ["≤", "\\le"],
-          ["≥", "\\ge"],
-          ["≠", "\\ne"],
-        ].map(([label, latex]) => (
-          <button
-            type="button"
-            className="button secondary"
-            key={label}
-            aria-label={`Añadir símbolo ${label}`}
-            onClick={() =>
-              onChange({
-                kind: "formula",
-                display: data.display,
-                latex: data.latex + ` ${latex} `,
-              })
-            }
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <label className="check-field">
-        <input
-          type="checkbox"
-          checked={data.display}
-          onChange={(e) => onChange({ ...data, display: e.target.checked })}
-        />
-        Fórmula independiente (desmarca para insertar en línea)
-      </label>
-      <details>
-        <summary>Modo LaTeX opcional</summary>
-        <label className="field">
-          Expresión LaTeX
-          <textarea
-            aria-label="Expresión LaTeX"
-            rows={4}
-            maxLength={3000}
-            value={data.latex}
-            onChange={(e) =>
-              onChange({
-                kind: "formula",
-                display: data.display,
-                latex: e.target.value,
-              })
-            }
-          />
-        </label>
-      </details>
-    </>
-  );
-}
 function TableFields({
   data,
   onChange,
