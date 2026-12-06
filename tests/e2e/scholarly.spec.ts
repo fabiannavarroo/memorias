@@ -9,7 +9,7 @@ async function saved(page: Page) {
   await expect(
     page
       .getByRole("status")
-      .filter({ hasText: "Guardado en este dispositivo" }),
+      .filter({ hasText: /Guardado en este (ordenador|navegador)/ }),
   ).toBeVisible();
 }
 async function open(page: Page, p = createProject("Bibliografía ficticia")) {
@@ -46,7 +46,7 @@ async function snapshot(page: Page): Promise<Project> {
     .project;
 }
 async function insert(page: Page, name: string) {
-  await page.getByLabel("Insertar elemento académico", { exact: true }).click();
+  await page.getByText("Insertar", { exact: true }).click();
   await page.getByRole("button", { name, exact: true }).click();
 }
 
@@ -62,11 +62,16 @@ test("Bibliografía manual, citas numéricas, reordenación y recuperación sin 
     await page
       .getByRole("button", { name: "Añadir referencia", exact: true })
       .click();
-    await page.getByLabel("Autor o autores", { exact: true }).fill(author!);
     await page
-      .getByLabel("Título de la referencia", { exact: true })
+      .getByRole("group", { name: "Ficha bibliográfica" })
+      .getByRole("textbox", { name: "Autor o autores", exact: true }).fill(author!);
+    await page
+      .getByRole("group", { name: "Ficha bibliográfica" })
+      .getByRole("textbox", { name: "Título de la referencia", exact: true })
       .fill(title!);
-    await page.getByLabel("Año", { exact: true }).fill(year!);
+    await page
+      .getByRole("group", { name: "Ficha bibliográfica" })
+      .getByRole("textbox", { name: "Año", exact: true }).fill(year!);
     await page
       .getByRole("button", { name: "Guardar ficha", exact: true })
       .click();
@@ -89,6 +94,7 @@ test("Bibliografía manual, citas numéricas, reordenación y recuperación sin 
     .click();
   await expect(page.locator(".reference-node-label")).toHaveText("[2, p. 10]");
   await page
+    .getByRole("complementary", { name: "Bibliografía e índice" })
     .getByRole("button", { name: "Eliminar referencia 2", exact: true })
     .click();
   await expect(page.getByRole("alert")).toContainText("se utiliza");
@@ -115,9 +121,13 @@ test("Numeración de figuras y tablas y referencias cruzadas se actualizan al re
   await expect(page.locator(".academic-image figcaption").first()).toHaveText(
     "Figura 2. Imagen ficticia de ensayo",
   );
-  await expect(page.locator(".academic-table caption").first()).toHaveText(
-    "Tabla 1. Tabla de mediciones ficticias",
+  // El título de la tabla se edita en la hoja, en un campo del propio pie.
+  await expect(page.locator(".academic-table caption").first()).toContainText(
+    "Tabla 1.",
   );
+  await expect(
+    page.getByRole("textbox", { name: "Título de tabla" }).first(),
+  ).toHaveValue("Tabla de mediciones ficticias");
   const after = await snapshot(page);
   expect(after.scholarly).toEqual(p.scholarly);
   expect(after.content.content!.filter((n) => n.attrs?.data).length).toBe(
@@ -142,6 +152,7 @@ test("Un destino eliminado se señala y bloquea PDF; deshacer lo recupera", asyn
   page,
 }) => {
   await open(page, scholarlyFixture());
+  await page.locator(".academic-image img").first().click();
   await page
     .getByRole("button", { name: "Eliminar imagen", exact: true })
     .first()
@@ -206,7 +217,7 @@ test("Índice y bibliografía se exportan en tres plantillas con números reales
     ["academica-moderna", "Académica moderna"],
   ]) {
     await page
-      .getByRole("button", { name: "Cambiar universidad y diseño" })
+      .getByRole("button", { name: "Universidad y diseño" })
       .click();
     await page
       .getByRole("button", { name: `Usar plantilla ${name}`, exact: true })
@@ -241,7 +252,7 @@ test("Índice de varias páginas y cambio de orientación vuelven a paginar los 
   await page.getByRole("button", { name: "Exportar PDF", exact: true }).click();
   await (await pending).saveAs(resolve(out, "fase-5-indice-largo.pdf"));
   await page
-    .getByRole("button", { name: "Personalizar estilos", exact: true })
+    .getByRole("button", { name: "Personalizar", exact: true })
     .click();
   await page.getByText("Página y márgenes", { exact: true }).click();
   await page
@@ -263,15 +274,19 @@ test("Validación de ficha y panel móvil sin desbordamiento", async ({
     .getByRole("button", { name: "Añadir referencia", exact: true })
     .click();
   await page
-    .getByLabel("Título de la referencia", { exact: true })
+    .getByRole("group", { name: "Ficha bibliográfica" })
+    .getByRole("textbox", { name: "Título de la referencia", exact: true })
     .fill("Fuente ficticia");
-  await page.getByLabel("URL", { exact: true }).fill("javascript:alert(1)");
+  await page
+      .getByRole("group", { name: "Ficha bibliográfica" })
+      .getByRole("textbox", { name: "URL", exact: true }).fill("javascript:alert(1)");
   await page
     .getByRole("button", { name: "Guardar ficha", exact: true })
     .click();
   await expect(page.getByRole("alert")).toContainText("URL");
   await page
-    .getByLabel("URL", { exact: true })
+    .getByRole("group", { name: "Ficha bibliográfica" })
+    .getByRole("textbox", { name: "URL", exact: true })
     .fill("https://example.org/fuente-ficticia");
   await page
     .getByRole("button", { name: "Guardar ficha", exact: true })
@@ -293,6 +308,7 @@ test("Las citas se editan y una referencia sin destino puede repararse antes de 
   page,
 }) => {
   await open(page, scholarlyFixture());
+  await page.locator(".academic-image img").first().click();
   await page
     .getByRole("button", { name: "Eliminar imagen", exact: true })
     .first()

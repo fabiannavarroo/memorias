@@ -78,7 +78,13 @@ try {
     if (r.status() >= 400) badResponses.push(`${r.status()} ${r.url()}`);
   });
   await page.goto(base);
-  await expect(page.getByLabel("Información de la versión web")).toBeVisible();
+  // El aviso de la versión web vive ahora en el botón ⓘ de almacenamiento.
+  const info = page
+    .getByLabel("Información sobre el almacenamiento", { exact: true })
+    .first();
+  await info.click();
+  await expect(page.getByText("Solo en este navegador")).toBeVisible();
+  await info.click();
   await page
     .getByRole("button", { name: "Crear documento", exact: true })
     .click();
@@ -93,7 +99,7 @@ try {
   await expect(
     page
       .getByRole("status")
-      .filter({ hasText: "Guardado en este dispositivo" }),
+      .filter({ hasText: /Guardado en este (ordenador|navegador)/ }),
   ).toBeVisible();
   await page.reload();
   await expect(editor).toContainText("Edición guardada en la web");

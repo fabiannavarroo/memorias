@@ -11,7 +11,7 @@ const saved = (page: Page) =>
   expect(
     page
       .getByRole("status")
-      .filter({ hasText: "Guardado en este dispositivo" }),
+      .filter({ hasText: /Guardado en este (ordenador|navegador)/ }),
   ).toBeVisible();
 async function importProject(page: Page, project = phase2Fixture()) {
   await page.goto("/");
@@ -65,7 +65,7 @@ async function storedProject(page: Page): Promise<Project> {
 }
 async function design(page: Page) {
   const button = page.getByRole("button", {
-    name: "Cambiar universidad y diseño",
+    name: "Universidad y diseño",
   });
   if ((await button.getAttribute("aria-expanded")) !== "true")
     await button.click();
@@ -81,18 +81,16 @@ test("Crear eligiendo universidad, plantilla y portada; seis universidades dispo
   await page
     .getByRole("textbox", { name: "Título del documento" })
     .fill("Documento configurado");
-  await page
-    .getByText("Universidad, plantilla y portada", { exact: true })
-    .click();
-  const select = page.getByRole("combobox", {
-    name: "Seleccionar universidad",
-  });
-  await expect(select.locator("option")).toHaveCount(7);
+  // Un único campo con sugerencias de las universidades del catálogo.
+  const suggestions = page.locator("#university-suggestions option");
+  await expect(suggestions).toHaveCount(UNIVERSITIES.length);
   for (const u of UNIVERSITIES)
-    await expect(select.locator(`option[value="${u.id}"]`)).toContainText(
-      u.name,
-    );
-  await select.selectOption("uam");
+    await expect(
+      page.locator(`#university-suggestions option[value="${u.name}"]`),
+    ).toHaveCount(1);
+  await page
+    .getByRole("combobox", { name: "Universidad o institución" })
+    .fill("Universidad Autónoma de Madrid");
   await page
     .getByRole("button", { name: "Usar plantilla Académica moderna" })
     .click();
@@ -107,7 +105,9 @@ test("Crear eligiendo universidad, plantilla y portada; seis universidades dispo
     "academica-moderna",
   );
   await design(page);
-  await expect(select).toHaveValue("uam");
+  await expect(
+    page.getByRole("combobox", { name: "Seleccionar universidad" }),
+  ).toHaveValue("uam");
   await expect(
     page.getByRole("button", { name: "Usar portada Minimalista", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");

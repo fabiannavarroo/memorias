@@ -1154,7 +1154,7 @@ summary::-webkit-details-marker {
   border-top: 1px dashed var(--control-border);
   position: relative;
   margin: 32px -20px;
-  font: 10px system-ui;
+  font: 12px system-ui;
   color: var(--ink-tertiary);
 }
 .editor-page-break span {
@@ -2121,7 +2121,7 @@ summary::-webkit-details-marker {
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  font: 11px system-ui;
+  font: 12px system-ui;
   color: var(--ink-secondary);
   background: var(--desk);
   border: 1px solid var(--rule);
@@ -2234,7 +2234,7 @@ summary::-webkit-details-marker {
 }
 .data-grid th {
   background: var(--desk);
-  font: 11px system-ui;
+  font: 12px system-ui;
 }
 .data-grid th button {
   display: block;
@@ -2409,7 +2409,7 @@ summary::-webkit-details-marker {
   padding: 6px;
   border: 1px solid var(--rule);
   background: var(--paper);
-  font: 11px system-ui;
+  font: 12px system-ui;
   color: var(--ink-secondary);
   text-decoration: none;
 }
@@ -2538,7 +2538,7 @@ summary::-webkit-details-marker {
   width: max-content;
   max-width: min(600px, 90vw);
   padding: 6px;
-  font: 11px system-ui;
+  font: 12px system-ui;
   color: var(--ink-secondary);
   background: var(--paper);
   border: 1px solid var(--control-border);
@@ -2625,7 +2625,7 @@ summary::-webkit-details-marker {
   right: 8px;
   bottom: 8px;
   padding: 2px 6px;
-  font: 11px system-ui;
+  font: 12px system-ui;
   color: var(--paper);
   background: var(--ink);
   border-radius: 4px;
@@ -2734,13 +2734,19 @@ summary::-webkit-details-marker {
   align-items: center;
   gap: 6px;
   margin-top: 6px;
-  font: 11px system-ui;
+  font: 12px system-ui;
   color: var(--ink-secondary);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.12s;
   user-select: none;
   text-indent: 0;
+}
+/* La tabla en uso queda por encima de la barra de una imagen seleccionada. */
+.table-node:hover,
+.table-node:focus-within {
+  position: relative;
+  z-index: 6;
 }
 .table-node:hover .table-sheet-actions,
 .table-node:focus-within .table-sheet-actions,

@@ -48,9 +48,14 @@ export default function EntryForm({
   const [entry, setEntry] = useState(initial),
     [error, setError] = useState("");
   const firstField = useRef<HTMLInputElement>(null);
+  const shown = useRef(initial);
   useEffect(() => {
-    setEntry(initial);
-    setError("");
+    // Solo una ficha distinta sustituye lo escrito; al abrirla ya está cargada.
+    if (shown.current !== initial) {
+      shown.current = initial;
+      setEntry(initial);
+      setError("");
+    }
     // Tras el foco inicial del diálogo que la contiene.
     const frame = requestAnimationFrame(() => firstField.current?.focus());
     return () => cancelAnimationFrame(frame);

@@ -14,7 +14,7 @@ async function create(page: Page, title = "Memoria de prueba") {
     .getByRole("textbox", { name: "Autor o autores" })
     .fill("Alex Ejemplo · persona ficticia");
   await page
-    .getByRole("textbox", { name: "Universidad o institución" })
+    .getByRole("combobox", { name: "Universidad o institución" })
     .fill("Institución ficticia de pruebas");
   await page
     .getByRole("button", { name: "Crear y empezar a escribir" })
@@ -27,7 +27,7 @@ const saved = (page: Page) =>
   expect(
     page
       .getByRole("status")
-      .filter({ hasText: "Guardado en este dispositivo" }),
+      .filter({ hasText: /Guardado en este (ordenador|navegador)/ }),
   ).toBeVisible();
 async function menu(page: Page, title: string) {
   await page.getByLabel(`Opciones de ${title}`, { exact: true }).click();
@@ -133,10 +133,10 @@ test("Renombrar, duplicar, confirmar papelera y recuperar el contenido", async (
   await expect(page.getByRole("dialog")).not.toBeVisible();
   await page
     .getByRole("navigation", { name: "Biblioteca" })
-    .getByRole("button", { name: "Papelera", exact: true })
+    .getByRole("button", { name: /^Papelera/ })
     .click();
-  await menu(page, "Trabajo renombrado");
-  await page.getByRole("button", { name: "Recuperar documento" }).click();
+  // En la papelera, «Restaurar» está a la vista en la tarjeta.
+  await page.getByRole("button", { name: "Restaurar", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Documento recuperado");
   await page.getByRole("button", { name: "Mis documentos" }).click();
   await page
@@ -417,17 +417,11 @@ test("Sin red externa: crear, guardar, recuperar y exportar PDF real de varias p
   });
   await create(page, "Memoria de validación · Fase 1");
   await page
-    .getByRole("button", { name: "Editar datos de portada", exact: true })
-    .click();
-  await page
     .getByRole("textbox", { name: "Facultad o escuela" })
     .fill("Escuela ficticia de demostración");
   await page
     .getByRole("textbox", { name: "Subtítulo", exact: true })
     .fill("Prueba funcional con contenido demostrativo");
-  await page
-    .getByRole("button", { name: "Editar datos de portada", exact: true })
-    .click();
   const content = page.getByRole("textbox", {
     name: "Contenido del documento",
   });

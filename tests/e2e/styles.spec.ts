@@ -9,7 +9,7 @@ async function saved(page: Page) {
   await expect(
     page
       .getByRole("status")
-      .filter({ hasText: "Guardado en este dispositivo" }),
+      .filter({ hasText: /Guardado en este (ordenador|navegador)/ }),
   ).toBeVisible();
 }
 async function open(page: Page) {
@@ -26,7 +26,7 @@ async function open(page: Page) {
     .getByRole("button", { name: `Abrir ${p.title}`, exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Personalizar estilos", exact: true })
+    .getByRole("button", { name: "Personalizar", exact: true })
     .click();
   return p;
 }
@@ -83,7 +83,7 @@ test("Personalizar, recargar, copiar e importar conserva todo el contenido y las
   await page.reload();
   await expect(editor).toBeVisible();
   await page
-    .getByRole("button", { name: "Personalizar estilos", exact: true })
+    .getByRole("button", { name: "Personalizar", exact: true })
     .click();
   await section(page, "Tipografía y espaciado");
   await expect(page.getByLabel("Texto (pt)", { exact: true })).toHaveValue(
@@ -167,7 +167,7 @@ test("Mis estilos se guarda, duplica, renombra y aplica a otro documento sin cam
     .fill("Texto ajeno al estilo que se debe conservar.");
   await saved(page);
   await page
-    .getByRole("button", { name: "Personalizar estilos", exact: true })
+    .getByRole("button", { name: "Personalizar", exact: true })
     .click();
   await section(page, "Mis estilos");
   await page
@@ -223,7 +223,7 @@ test("Los campos inválidos no alteran el estilo y cambiar de plantilla conserva
   );
   await page.getByLabel("Texto (pt)", { exact: true }).fill("13");
   await page
-    .getByRole("button", { name: "Cambiar universidad y diseño" })
+    .getByRole("button", { name: "Universidad y diseño" })
     .click();
   await page
     .getByRole("button", {

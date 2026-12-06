@@ -9,7 +9,7 @@ async function saved(page: Page) {
   await expect(
     page
       .getByRole("status")
-      .filter({ hasText: "Guardado en este dispositivo" }),
+      .filter({ hasText: /Guardado en este (ordenador|navegador)/ }),
   ).toBeVisible();
 }
 async function open(
@@ -31,7 +31,7 @@ async function open(
   return project;
 }
 async function insert(page: Page, name: string) {
-  await page.getByLabel("Insertar elemento académico", { exact: true }).click();
+  await page.getByText("Insertar", { exact: true }).click();
   await page.getByRole("button", { name, exact: true }).click();
 }
 async function snapshot(page: Page): Promise<Project> {
@@ -50,11 +50,9 @@ test("Fórmula visual, modificación posterior, modo en línea y error sin pérd
 }) => {
   await open(page);
   await insert(page, "Fórmula");
-  await page.getByLabel("Numerador", { exact: true }).fill("2");
-  await page.getByLabel("Denominador", { exact: true }).fill("3");
   await page
-    .getByRole("button", { name: "Usar estructura", exact: true })
-    .click();
+    .getByRole("textbox", { name: "Expresión LaTeX", exact: true })
+    .fill("\\frac{2}{3}");
   await page
     .getByRole("button", { name: "Insertar elemento", exact: true })
     .click();
@@ -64,21 +62,16 @@ test("Fórmula visual, modificación posterior, modo en línea y error sin pérd
   await page
     .getByRole("button", { name: "Editar fórmula", exact: true })
     .click();
-  await expect(page.getByLabel("Numerador", { exact: true })).toHaveValue("2");
-  await expect(page.getByLabel("Denominador", { exact: true })).toHaveValue(
-    "3",
-  );
-  await page.getByText("Modo LaTeX opcional", { exact: true }).click();
-  await expect(page.getByLabel("Expresión LaTeX", { exact: true })).toHaveValue(
+  await expect(page.getByRole("textbox", { name: "Expresión LaTeX", exact: true })).toHaveValue(
     "\\frac{2}{3}",
   );
   await page
-    .getByLabel("Expresión LaTeX", { exact: true })
+    .getByRole("textbox", { name: "Expresión LaTeX", exact: true })
     .fill("\\comandoInvalido{");
   await expect(
     page.getByRole("button", { name: "Guardar elemento", exact: true }),
   ).toBeDisabled();
-  await page.getByLabel("Expresión LaTeX", { exact: true }).fill("\\sqrt{4}");
+  await page.getByRole("textbox", { name: "Expresión LaTeX", exact: true }).fill("\\sqrt{4}");
   await page
     .getByLabel("Fórmula independiente (desmarca para insertar en línea)", {
       exact: true,
@@ -107,9 +100,6 @@ test("Tabla, CSV con vista previa y edición de filas, columnas y celdas tras re
 }) => {
   await open(page);
   await insert(page, "Tabla");
-  await page
-    .getByText("Importar CSV o pegar desde Excel", { exact: true })
-    .click();
   await page.getByLabel("Archivo CSV o TSV", { exact: true }).setInputFiles({
     name: "tabla.csv",
     mimeType: "text/csv",
@@ -144,14 +134,12 @@ test("Tabla, CSV con vista previa y edición de filas, columnas y celdas tras re
   );
   await saved(page);
   await page.reload();
-  await page.getByRole("button", { name: "Editar tabla", exact: true }).click();
+  // La tabla se edita directamente en la hoja, sin diálogo.
   await expect(
     page.getByLabel("Fila 2, columna 1", { exact: true }),
   ).toHaveValue("A; B");
   await page.getByLabel("Fila 4, columna 2", { exact: true }).fill("42");
-  await page
-    .getByRole("button", { name: "Guardar elemento", exact: true })
-    .click();
+  await saved(page);
   expect(JSON.stringify((await snapshot(page)).content)).toContain("42");
 });
 test("Pegar desde Excel abre confirmación y conserva fórmulas como texto; CSV inválido no sustituye datos", async ({
@@ -175,9 +163,6 @@ test("Pegar desde Excel abre confirmación y conserva fórmulas como texto; CSV 
   await expect(
     page.getByLabel("Fila 2, columna 2", { exact: true }),
   ).toHaveValue("=2+2");
-  await page
-    .getByText("Importar CSV o pegar desde Excel", { exact: true })
-    .click();
   await page.getByLabel("Datos pegados", { exact: true }).fill('A;B\n"mal');
   await page
     .getByRole("button", { name: "Preparar vista previa", exact: true })
@@ -250,9 +235,6 @@ test("Gráfica desde tabla, separador decimal, datos ausentes y edición de tipo
     page.getByRole("button", { name: "Insertar elemento", exact: true }),
   ).toBeDisabled();
   await page
-    .getByText("Importar CSV o pegar desde Excel", { exact: true })
-    .click();
-  await page
     .getByLabel("Datos pegados", { exact: true })
     .fill("X;Respuesta\n1;1,25\n2;\n3;3,75");
   await page
@@ -261,6 +243,7 @@ test("Gráfica desde tabla, separador decimal, datos ausentes y edición de tipo
   await page
     .getByRole("button", { name: "Usar estos datos", exact: true })
     .click();
+  await page.getByText("Opciones avanzadas", { exact: true }).click();
   await page.getByLabel("Separador decimal", { exact: true }).selectOption(",");
   await page
     .getByLabel("Título de gráfica", { exact: true })
@@ -277,7 +260,7 @@ test("Gráfica desde tabla, separador decimal, datos ausentes y edición de tipo
     .last()
     .click();
   await expect(
-    page.getByLabel("Fila 3, columna 2", { exact: true }),
+    page.getByRole("dialog").getByLabel("Fila 3, columna 2", { exact: true }),
   ).toHaveValue("");
   await page
     .getByLabel("Tipo de gráfica", { exact: true })
@@ -326,7 +309,7 @@ test("Documento académico completo se copia, recupera y exporta en tres estilos
     ["academica-moderna", "Académica moderna"],
   ]) {
     await page
-      .getByRole("button", { name: "Cambiar universidad y diseño" })
+      .getByRole("button", { name: "Universidad y diseño" })
       .click();
     await page
       .getByRole("button", { name: `Usar plantilla ${name}`, exact: true })
@@ -391,10 +374,13 @@ test("Reordenar, eliminar y deshacer conserva los datos y una fila excesiva se r
 }) => {
   const p = academicFixture();
   await open(page, p);
+  const image = page.locator(".academic-image img").first();
+  await image.click();
   await page.getByRole("button", { name: "Subir imagen", exact: true }).click();
   const moved = await snapshot(page);
   expect(moved.content.content![3]!.attrs!.data!.kind).toBe("image");
   await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+  await image.click();
   await page
     .getByRole("button", { name: "Eliminar imagen", exact: true })
     .click();
@@ -405,8 +391,11 @@ test("Reordenar, eliminar y deshacer conserva los datos y una fila excesiva se r
   await expect(
     page.getByRole("button", { name: "Editar imagen", exact: true }),
   ).toHaveCount(1);
-  await page.getByRole("button", { name: "Editar tabla", exact: true }).click();
+  // Las acciones de la tabla aparecen al enfocar una de sus celdas.
+  await page.getByLabel("Fila 1, columna 1", { exact: true }).first().click();
+  await page.getByRole("button", { name: "Más opciones", exact: true }).click();
   await page
+    .getByRole("dialog")
     .getByLabel("Fila 2, columna 1", { exact: true })
     .fill("palabra ".repeat(240));
   await page
@@ -421,8 +410,8 @@ test("Reordenar, eliminar y deshacer conserva los datos y una fila excesiva se r
   await page.getByRole("button", { name: "Exportar PDF", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("supera el alto");
   await expect(
-    page.getByRole("button", { name: "Editar tabla", exact: true }),
-  ).toBeVisible();
+    page.getByRole("button", { name: "Más opciones", exact: true }),
+  ).toHaveCount(1);
 });
 
 test("Una tabla ancha de doce columnas se exporta en A4 horizontal sin perder celdas", async ({

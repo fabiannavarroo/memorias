@@ -11,7 +11,7 @@ async function saved(page: Page) {
   await expect(
     page
       .getByRole("status")
-      .filter({ hasText: "Guardado en este dispositivo" }),
+      .filter({ hasText: /Guardado en este (ordenador|navegador)/ }),
   ).toBeVisible();
 }
 async function open(page: Page, p = scholarlyFixture()) {
@@ -203,7 +203,7 @@ test("Documento largo: edición, reinicio del navegador, copia independiente y d
       ["tecnica-minimalista", "Técnica minimalista"],
     ]) {
       await page
-        .getByRole("button", { name: "Cambiar universidad y diseño" })
+        .getByRole("button", { name: "Universidad y diseño" })
         .click();
       await page
         .getByRole("button", { name: `Usar plantilla ${name}`, exact: true })
