@@ -97,6 +97,8 @@ export interface Project {
     group: string;
     academicYear: string;
     logo: LocalLogo | null;
+    /** Tamaño del logotipo en % del que fija el diseño de portada (40–250). */
+    logoSize?: number;
   };
   content: RichNode;
 }
@@ -136,6 +138,10 @@ export function cssFontSize(value: unknown): string | null {
   const pt = Math.round(Number(m[1]) * (m[2] === "px" ? 0.75 : 1));
   return pt >= 8 && pt <= 36 ? `${pt}pt` : null;
 }
+const logoSize = (value: unknown): number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 40 && value <= 250
+    ? Math.round(value)
+    : fail();
 const text = (value: unknown, max: number): string =>
   typeof value === "string" &&
   value.length <= max &&
@@ -479,7 +485,15 @@ export function validateProject(value: unknown): Project {
     "subtitle",
     "date",
     ...([3, 4, 5, 6].includes(Number(p.schemaVersion))
-      ? ["degree", "subject", "studentId", "group", "academicYear", "logo"]
+      ? [
+          "degree",
+          "subject",
+          "studentId",
+          "group",
+          "academicYear",
+          "logo",
+          "logoSize",
+        ]
       : []),
   ]);
   let presentation: Presentation = { ...DEFAULT_PRESENTATION };
@@ -543,6 +557,7 @@ export function validateProject(value: unknown): Project {
       group: p.schemaVersion === 2 ? "" : text(cover.group, 80),
       academicYear: p.schemaVersion === 2 ? "" : text(cover.academicYear, 80),
       logo: p.schemaVersion === 2 ? null : (cover.logo as LocalLogo | null),
+      ...(cover.logoSize !== undefined ? { logoSize: logoSize(cover.logoSize) } : {}),
     },
     content: validateContent(p.content),
   };

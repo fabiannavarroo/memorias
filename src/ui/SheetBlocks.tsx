@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import React, { useState, type ReactNode } from "react";
 import type { Project } from "../domain/project.js";
 import type {
   BibliographicEntry,
@@ -61,10 +61,12 @@ export function CoverSheet({
         >
           <div className="cover-identity">
             {c.logo ? (
-              <img
-                className="cover-logo"
+              <CoverLogo
                 src={c.logo.dataUrl}
-                alt="Logotipo aportado por el usuario"
+                size={c.logoSize ?? 100}
+                onSize={(logoSize) =>
+                  onChange({ ...project, cover: { ...c, logoSize } })
+                }
               />
             ) : null}
             <p className="cover-institution">
@@ -77,7 +79,6 @@ export function CoverSheet({
             </p>
           </div>
           <div className="project-cover-title">
-            <p className="cover-kicker">Memoria académica</p>
             <h1>
               <textarea
                 className="cover-field cover-title-field"
@@ -122,6 +123,76 @@ export function CoverSheet({
         </section>
       </div>
     </>
+  );
+}
+const clampLogo = (v: number) => Math.round(Math.min(250, Math.max(40, v)));
+/**
+ * Logotipo de la portada con un tirador para cambiar su tamaño como una
+ * imagen. El tamaño es relativo al que fija el diseño de portada elegido.
+ */
+function CoverLogo({
+  src,
+  size,
+  onSize,
+}: {
+  src: string;
+  size: number;
+  onSize: (size: number) => void;
+}) {
+  const [live, setLive] = useState<number | null>(null);
+  const shown = live ?? size;
+  function drag(event: React.PointerEvent<HTMLSpanElement>) {
+    event.preventDefault();
+    const img = event.currentTarget.parentElement?.querySelector("img");
+    const startX = event.clientX,
+      startY = event.clientY,
+      width = img?.getBoundingClientRect().width || 100;
+    let next = size;
+    const move = (e: PointerEvent) => {
+      const delta = (e.clientX - startX + (e.clientY - startY)) / 2;
+      next = clampLogo(size * (1 + delta / width));
+      setLive(next);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setLive(null);
+      if (next !== size) onSize(next);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+  return (
+    <span
+      className="cover-logo-frame"
+      style={{ "--logo-scale": shown / 100 } as React.CSSProperties}
+    >
+      <img className="cover-logo" src={src} alt="Logotipo aportado por el usuario" />
+      <span
+        className="logo-handle"
+        role="slider"
+        tabIndex={0}
+        aria-label="Tamaño del logotipo"
+        aria-valuemin={40}
+        aria-valuemax={250}
+        aria-valuenow={shown}
+        aria-valuetext={`${shown} %`}
+        title="Arrastra para cambiar el tamaño del logotipo"
+        onPointerDown={drag}
+        onKeyDown={(e) => {
+          const step =
+            e.key === "ArrowRight" || e.key === "ArrowUp"
+              ? 10
+              : e.key === "ArrowLeft" || e.key === "ArrowDown"
+                ? -10
+                : 0;
+          if (!step) return;
+          e.preventDefault();
+          onSize(clampLogo(size + step));
+        }}
+      />
+      {live !== null ? <span className="logo-size">{live} %</span> : null}
+    </span>
   );
 }
 /** Índice en vivo: refleja los títulos; las páginas se calculan en el PDF. */

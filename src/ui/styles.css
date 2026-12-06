@@ -3438,3 +3438,47 @@ summary::-webkit-details-marker {
   --highlight-text: transparent;
   --primary: var(--blue-ink);
 }
+
+/* Logotipo de la portada con tirador de tamaño. */
+/* Como elemento de la columna de portada, se alinea igual que el logotipo. */
+.cover-logo-frame {
+  position: relative;
+  display: block;
+  width: max-content;
+  max-width: 100%;
+}
+.cover-logo-frame .cover-logo {
+  margin-left: 0;
+  margin-right: 0;
+}
+.logo-handle {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--blue-ink);
+  background: var(--paper);
+  border-radius: 3px;
+  cursor: nwse-resize;
+  opacity: 0;
+  touch-action: none;
+}
+.cover-logo-frame:hover .logo-handle,
+.logo-handle:focus-visible {
+  opacity: 1;
+}
+.cover-logo-frame:hover {
+  outline: 1px dashed var(--rule);
+  outline-offset: 2px;
+}
+.logo-size {
+  position: absolute;
+  right: 0;
+  top: -22px;
+  font: 12px system-ui;
+  background: var(--ink);
+  color: #fff;
+  padding: 1px 6px;
+  border-radius: 4px;
+}

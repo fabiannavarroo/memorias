@@ -635,7 +635,10 @@ export function browserDefinition(
   if (cover.logo)
     coverRows.push({
       image: cover.logo.dataUrl,
-      fit: [90, 60],
+      fit: [
+        (90 * (cover.logoSize ?? 100)) / 100,
+        (60 * (cover.logoSize ?? 100)) / 100,
+      ],
       alignment: center ? "center" : "left",
       margin: [0, 0, 0, 15],
     });
@@ -652,13 +655,11 @@ export function browserDefinition(
       lineHeight: 1.3,
       margin: [0, 0, 0, 35],
     });
+  // Marca invisible de inicio de portada: conserva el espacio sobre el título.
   coverRows.push({
-    text: "Memoria académica",
-    font: headingFont,
-    fontSize: 10,
-    color: s.titleColor,
-    alignment: center ? "center" : "left",
-    margin: [0, center ? 70 : 15, 0, 10],
+    text: "\u200B",
+    fontSize: 0.01,
+    margin: [0, center ? 70 : 15, 0, 22],
     id: "mem-cover-start",
   });
   coverRows.push({

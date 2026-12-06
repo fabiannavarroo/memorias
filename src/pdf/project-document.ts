@@ -22,6 +22,7 @@ export function asAcademicDocument(project: Project): AcademicDocument {
       tutor: project.cover.tutor,
       date: project.cover.date,
       logo: project.cover.logo,
+      ...(project.cover.logoSize ? { logoSize: project.cover.logoSize } : {}),
       details: {
         subject: project.cover.subject,
         studentId: project.cover.studentId,

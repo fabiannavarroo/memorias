@@ -180,6 +180,28 @@ export default function DesignPanel({
             Usar el logotipo de la {university.shortName}
           </button>
         ) : null}
+        {project.cover.logo ? (
+          <label className="field compact logo-size-field">
+            Tamaño del logotipo: {project.cover.logoSize ?? 100} %
+            <input
+              type="range"
+              min={40}
+              max={250}
+              step={5}
+              value={project.cover.logoSize ?? 100}
+              onChange={(e) =>
+                onChange({
+                  ...project,
+                  cover: { ...project.cover, logoSize: Number(e.target.value) },
+                })
+              }
+            />
+            <small>
+              Relativo al tamaño de este diseño de portada. También puedes
+              arrastrar la esquina del logotipo en la hoja.
+            </small>
+          </label>
+        ) : null}
         <small>PNG, JPEG o WebP · Hasta 5 MB</small>
         {error ? (
           <p role="alert" className="notice error">

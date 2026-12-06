@@ -99,8 +99,9 @@
 }
 .document-theme .cover-logo {
   display: block;
-  max-width: 45mm;
-  max-height: 30mm;
+  /* --logo-scale: tamaño elegido sobre el que fija cada diseño de portada. */
+  max-width: calc(45mm * var(--logo-scale, 1));
+  max-height: calc(30mm * var(--logo-scale, 1));
   width: auto;
   height: auto;
   object-fit: contain;
@@ -265,7 +266,7 @@
   padding-bottom: 2mm;
 }
 .document-theme[data-orientation="landscape"] .cover-logo {
-  max-height: 16mm;
+  max-height: calc(16mm * var(--logo-scale, 1));
   margin-bottom: 2mm;
 }
 .document-theme[data-orientation="landscape"] .project-cover-title {

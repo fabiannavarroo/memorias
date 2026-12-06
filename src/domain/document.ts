@@ -23,6 +23,7 @@ export interface AcademicDocument {
     tutor: string;
     date: string;
     logo?: LocalLogo | null;
+    logoSize?: number;
     details?: {
       subject: string;
       studentId: string;
