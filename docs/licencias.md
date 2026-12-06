@@ -149,3 +149,7 @@ A petición expresa del usuario, la aplicación incluye los logotipos de las sei
 | UAH | [File:Universidad de Alcalá (2021) logotipo (cropped).svg](https://commons.wikimedia.org/wiki/File:Universidad_de_Alcal%C3%A1_(2021)_logotipo_(cropped).svg) | Dominio público | Universidad de Alcalá |
 
 La licencia de derechos de autor no autoriza el uso de la marca: los logotipos siguen siendo marcas de cada universidad, que puede regular su uso. Se incluyen solo para que el estudiante identifique su propia universidad en la portada de su trabajo. La aplicación no declara afiliación ni aprobación oficial. Los archivos con CC BY-SA conservan esa licencia y su atribución en esta tabla.
+
+## Color, resaltado y tamaño de letra · 6 de diciembre de 2026
+
+Con autorización del usuario se incorpora @tiptap/extension-text-style **3.34.0** (MIT, misma versión que el resto de Tiptap y sin dependencias de ejecución propias). De ese paquete se usan TextStyle, Color, BackgroundColor y FontSize; el resaltado se guarda como color de fondo, por lo que no hace falta @tiptap/extension-highlight. Los valores se normalizan antes de guardar: colores como `#rrggbb` y tamaños en puntos enteros de 8 a 36; cualquier otro valor, por ejemplo de un pegado, se descarta. El inventario pasa a **236 entradas**, ninguna sin licencia declarada, y su aviso se conserva en `third-party/node_modules__@tiptap__extension-text-style`.

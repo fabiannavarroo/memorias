@@ -645,6 +645,13 @@
     "license": "MIT"
   },
   {
+    "name": "@tiptap/extension-text-style",
+    "version": "3.34.0",
+    "developmentOnly": false,
+    "optional": false,
+    "license": "MIT"
+  },
+  {
     "name": "@tiptap/extension-underline",
     "version": "3.34.0",
     "developmentOnly": false,

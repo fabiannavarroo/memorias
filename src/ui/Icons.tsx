@@ -39,6 +39,8 @@ const paths = {
   pageBreak: "M5 4v5h14V4 M5 20v-5h14v5 M3 12h3 M10 12h4 M18 12h3",
   strike: "M4 12h16 M16 7a4 3 0 0 0-8 0c0 2 2 3 4 3 M8 16a4 3 0 0 0 8 0",
   code: "M8 8l-4 4 4 4 M16 8l4 4-4 4",
+  highlight: "M15 4l5 5-8 8H7v-5z M4 21h16",
+  eraser: "M8 20h12 M5 16l9-9 5 5-8 8H9z M10 11l5 5",
   toc: "M4 6h2 M9 6h11 M6 12h2 M11 12h9 M6 18h2 M11 18h9",
 } as const;
 export type IconName = keyof typeof paths;

@@ -52,13 +52,24 @@ export interface RichNode {
     type?: string | null;
   };
   marks?: {
-    type: "bold" | "italic" | "underline" | "strike" | "code" | "link";
+    type:
+      | "bold"
+      | "italic"
+      | "underline"
+      | "strike"
+      | "code"
+      | "link"
+      | "textStyle";
     attrs?: {
-      href: string;
+      href?: string;
       target?: string | null;
       rel?: string | null;
       class?: string | null;
       title?: string | null;
+      /** Solo en textStyle: color de letra, resaltado y tamaño normalizados. */
+      color?: string | null;
+      backgroundColor?: string | null;
+      fontSize?: string | null;
     };
   }[];
 }
@@ -104,6 +115,27 @@ const object = (value: unknown): Record<string, unknown> => {
 const keys = (value: Record<string, unknown>, allowed: string[]): void => {
   if (Object.keys(value).some((k) => !allowed.includes(k))) fail();
 };
+/** Color de letra o de resaltado como #rrggbb; cualquier otro valor se descarta. */
+export function cssColor(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const v = value.trim().toLowerCase();
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(v);
+  if (short) return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`;
+  if (/^#[0-9a-f]{6}$/.test(v)) return v;
+  const rgb = /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})\s*(?:[,/]\s*([\d.]+%?)\s*)?\)$/.exec(v);
+  if (!rgb || (rgb[4] !== undefined && parseFloat(rgb[4]) === 0)) return null;
+  const channels = rgb.slice(1, 4).map(Number);
+  if (channels.some((c) => c > 255)) return null;
+  return `#${channels.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+}
+/** Tamaño de letra en puntos enteros entre 8 y 36; acepta pt y px. */
+export function cssFontSize(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const m = /^(\d+(?:\.\d+)?)(pt|px)$/.exec(value.trim().toLowerCase());
+  if (!m) return null;
+  const pt = Math.round(Number(m[1]) * (m[2] === "px" ? 0.75 : 1));
+  return pt >= 8 && pt <= 36 ? `${pt}pt` : null;
+}
 const text = (value: unknown, max: number): string =>
   typeof value === "string" &&
   value.length <= max &&
@@ -329,9 +361,15 @@ export function validateContent(input: unknown): RichNode {
         const m = object(mark);
         keys(m, ["type", "attrs"]);
         if (
-          !["bold", "italic", "underline", "strike", "code", "link"].includes(
-            String(m.type),
-          ) ||
+          ![
+            "bold",
+            "italic",
+            "underline",
+            "strike",
+            "code",
+            "link",
+            "textStyle",
+          ].includes(String(m.type)) ||
           seen.has(String(m.type))
         )
           return fail();
@@ -354,12 +392,31 @@ export function validateContent(input: unknown): RichNode {
             },
           };
         }
+        if (m.type === "textStyle") {
+          const a = object(m.attrs);
+          keys(a, ["color", "backgroundColor", "fontSize"]);
+          // Los valores ajenos (por ejemplo, de un pegado) se descartan.
+          return {
+            type: "textStyle" as const,
+            attrs: {
+              color: cssColor(a.color),
+              backgroundColor: cssColor(a.backgroundColor),
+              fontSize: cssFontSize(a.fontSize),
+            },
+          };
+        }
         if (m.attrs !== undefined && Object.keys(object(m.attrs)).length)
           return fail();
         return {
           type: m.type as "bold" | "italic" | "underline" | "strike" | "code",
         };
       });
+      node.marks = node.marks.filter(
+        (m) =>
+          m.type !== "textStyle" ||
+          Object.values(m.attrs ?? {}).some((v) => v !== null),
+      );
+      if (!node.marks.length) delete node.marks;
     }
     if (raw.content !== undefined) {
       if (!Array.isArray(raw.content) || raw.content.length > 20_000)

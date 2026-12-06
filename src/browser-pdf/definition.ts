@@ -106,8 +106,14 @@ export function browserDefinition(
         if (mark.type === "underline") next.decoration = "underline";
         if (mark.type === "strike") next.decoration = "lineThrough";
         if (mark.type === "code") next.background = "#f0f1f3";
+        if (mark.type === "textStyle") {
+          const a = mark.attrs ?? {};
+          if (a.color) next.color = a.color;
+          if (a.backgroundColor) next.background = a.backgroundColor;
+          if (a.fontSize) next.fontSize = parseInt(a.fontSize, 10);
+        }
         if (mark.type === "link") {
-          link = mark.attrs!.href;
+          link = mark.attrs!.href!;
           next.color = s.linkColor;
           next.decoration = "underline";
         }

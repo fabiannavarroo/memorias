@@ -13,8 +13,17 @@ const escape = (value: string) =>
   );
 function marked(value: string, node: RichNode): string {
   for (const mark of node.marks ?? []) {
-    if (mark.type === "link")
-      value = `<a href="${escape(mark.attrs!.href)}"${mark.attrs!.title ? ` title="${escape(mark.attrs!.title)}"` : ""} rel="noopener noreferrer">${value}</a>`;
+    if (mark.type === "textStyle") {
+      // Valores ya normalizados por el validador: #rrggbb y puntos enteros.
+      const a = mark.attrs ?? {};
+      const css = [
+        a.color ? `color:${a.color}` : "",
+        a.backgroundColor ? `background-color:${a.backgroundColor}` : "",
+        a.fontSize ? `font-size:${a.fontSize}` : "",
+      ].filter(Boolean);
+      if (css.length) value = `<span style="${escape(css.join(";"))}">${value}</span>`;
+    } else if (mark.type === "link")
+      value = `<a href="${escape(mark.attrs!.href!)}"${mark.attrs!.title ? ` title="${escape(mark.attrs!.title)}"` : ""} rel="noopener noreferrer">${value}</a>`;
     else {
       const tag = {
         bold: "strong",

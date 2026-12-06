@@ -3273,3 +3273,60 @@ summary::-webkit-details-marker {
 .sheet-page .sheet-bibliography {
   padding-top: var(--doc-editor-top, 72px);
 }
+
+/* Fase 8 · Tamaño, color de letra y resaltado en la barra. */
+.size-select {
+  border: 0;
+  font-size: 12px;
+  padding: 7px 4px;
+  background: var(--paper);
+  color: var(--ink-secondary);
+  border-radius: 5px;
+  max-width: 76px;
+}
+.split-tool {
+  display: inline-flex;
+  align-items: center;
+}
+.split-picker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 30px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--ink-tertiary);
+}
+.split-picker:hover {
+  background: var(--blue-wash);
+  color: var(--blue-ink);
+}
+.split-picker:focus-within {
+  outline: 2px solid var(--focus);
+}
+.split-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+}
+.color-tool-glyph {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font: 600 15px Georgia, serif;
+  line-height: 1;
+}
+.color-tool-glyph > span {
+  display: block;
+  width: 16px;
+  height: 4px;
+  margin-top: 2px;
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px #0000001f;
+}

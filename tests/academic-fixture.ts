@@ -55,7 +55,20 @@ export function academicFixture(long = false) {
         type: "paragraph",
         attrs: { id: "inline-p" },
         content: [
-          { type: "text", text: "Fórmula en línea: " },
+          {
+            type: "text",
+            text: "Fórmula en línea: ",
+            marks: [
+              {
+                type: "textStyle",
+                attrs: {
+                  color: "#c62828",
+                  backgroundColor: "#fff176",
+                  fontSize: "14pt",
+                },
+              },
+            ],
+          },
           {
             type: "inlineFormula",
             attrs: {

@@ -40,6 +40,12 @@ import { AllSelection, Selection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
 import Placeholder from "@tiptap/extension-placeholder";
+import {
+  BackgroundColor,
+  Color,
+  FontSize,
+  TextStyle,
+} from "@tiptap/extension-text-style";
 import { validateContent, safeLink, type RichNode } from "../domain/project.js";
 import { BlockIdentity, PageBreak } from "../editor/extensions.js";
 import { Pagination } from "../editor/pagination.js";
@@ -88,6 +94,7 @@ const INSERT_ICONS = {
   toc: "toc",
   bibliography: "book",
 } as const satisfies Record<InsertItem["id"], IconName>;
+const FONT_SIZES = [9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32];
 const ALIGNS = [
   ["left", "Alinear a la izquierda", "alignLeft"],
   ["center", "Centrar", "alignCenter"],
@@ -428,6 +435,10 @@ export default function TextEditor({
         defaultAlignment: null,
       }),
       Placeholder.configure({ placeholder: "Empieza a escribir aquí…" }),
+      TextStyle,
+      Color,
+      BackgroundColor,
+      FontSize,
       BlockIdentity,
       PageBreak,
       Pagination.configure({
@@ -622,6 +633,9 @@ export default function TextEditor({
         editor.state.tr.setMeta(sectionKey, referenceContext),
       );
   }, [editor, referenceContext]);
+  // Último color elegido, como en un procesador de textos.
+  const [inkColor, setInkColor] = useState("#c62828");
+  const [markColor, setMarkColor] = useState("#fff176");
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -629,6 +643,12 @@ export default function TextEditor({
       italic: e?.isActive("italic") ?? false,
       underline: e?.isActive("underline") ?? false,
       strike: e?.isActive("strike") ?? false,
+      color: (e?.getAttributes("textStyle").color as string | undefined) ?? "",
+      background:
+        (e?.getAttributes("textStyle").backgroundColor as string | undefined) ??
+        "",
+      fontSize:
+        (e?.getAttributes("textStyle").fontSize as string | undefined) ?? "",
       quote: e?.isActive("blockquote") ?? false,
       code: e?.isActive("codeBlock") ?? false,
       bullet: e?.isActive("bulletList") ?? false,
@@ -942,6 +962,104 @@ export default function TextEditor({
             onClick={() => editor.chain().focus().toggleUnderline().run()}
           >
             <u>S</u>
+          </button>
+        </div>
+        <div className="tool-group" role="group" aria-label="Letra">
+          <select
+            aria-label="Tamaño de letra"
+            title="Tamaño de letra"
+            className="size-select"
+            value={state.fontSize}
+            onChange={(e) =>
+              e.target.value
+                ? editor.chain().focus().setFontSize(e.target.value).run()
+                : editor.chain().focus().unsetFontSize().run()
+            }
+          >
+            <option value="">Tamaño</option>
+            {FONT_SIZES.map((size) => (
+              <option key={size} value={`${size}pt`}>
+                {size} pt
+              </option>
+            ))}
+          </select>
+          <span className="split-tool">
+            <button
+              className="tool"
+              title="Color de letra"
+              aria-label="Color de letra"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => editor.chain().focus().setColor(inkColor).run()}
+            >
+              <span className="color-tool-glyph" aria-hidden="true">
+                A
+                <span style={{ background: inkColor }} />
+              </span>
+            </button>
+            <label className="split-picker" title="Elegir color de letra">
+              <Icon name="chevron" size={12} />
+              <input
+                type="color"
+                aria-label="Elegir color de letra"
+                value={inkColor}
+                onChange={(e) => {
+                  setInkColor(e.target.value);
+                  editor.chain().focus().setColor(e.target.value).run();
+                }}
+              />
+            </label>
+          </span>
+          <span className="split-tool">
+            <button
+              className="tool"
+              title="Resaltar"
+              aria-label="Resaltar"
+              aria-pressed={Boolean(state.background)}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() =>
+                state.background
+                  ? editor.chain().focus().unsetBackgroundColor().run()
+                  : editor.chain().focus().setBackgroundColor(markColor).run()
+              }
+            >
+              <span className="color-tool-glyph" aria-hidden="true">
+                <Icon name="highlight" size={16} />
+                <span style={{ background: markColor }} />
+              </span>
+            </button>
+            <label className="split-picker" title="Elegir color de resaltado">
+              <Icon name="chevron" size={12} />
+              <input
+                type="color"
+                aria-label="Elegir color de resaltado"
+                value={markColor}
+                onChange={(e) => {
+                  setMarkColor(e.target.value);
+                  editor
+                    .chain()
+                    .focus()
+                    .setBackgroundColor(e.target.value)
+                    .run();
+                }}
+              />
+            </label>
+          </span>
+          <button
+            className="tool"
+            title="Quitar color, resaltado y tamaño"
+            aria-label="Quitar color, resaltado y tamaño"
+            disabled={!state.color && !state.background && !state.fontSize}
+            onClick={() =>
+              editor
+                .chain()
+                .focus()
+                .unsetColor()
+                .unsetBackgroundColor()
+                .unsetFontSize()
+                .run()
+            }
+          >
+            <Icon name="eraser" />
           </button>
         </div>
         <div className="tool-group">

@@ -250,3 +250,34 @@ test("El PDF representa las marcas permitidas y escapa contenido malicioso", () 
   assert.ok(html.includes("text-align:right"));
   assert.ok(!html.includes("<script>"));
 });
+test("Color, resaltado y tamaño se normalizan y los valores ajenos se descartan", () => {
+  const content = (attrs: Record<string, unknown>) =>
+    validateContent({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Texto", marks: [{ type: "textStyle", attrs }] },
+          ],
+        },
+      ],
+    });
+  const marks = (attrs: Record<string, unknown>) =>
+    content(attrs).content![0]!.content![0]!.marks;
+  assert.deepEqual(
+    marks({ color: "rgb(198, 40, 40)", backgroundColor: "#FF0", fontSize: "16px" }),
+    [
+      {
+        type: "textStyle",
+        attrs: { color: "#c62828", backgroundColor: "#ffff00", fontSize: "12pt" },
+      },
+    ],
+  );
+  // Valores no admitidos: se quita el estilo entero si no queda nada.
+  assert.equal(
+    marks({ color: "url(javascript:x)", backgroundColor: "transparent", fontSize: "300pt" }),
+    undefined,
+  );
+  assert.throws(() => content({ fontFamily: "Comic Sans" }));
+});
