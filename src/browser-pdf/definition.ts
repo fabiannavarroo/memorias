@@ -53,6 +53,8 @@ export function browserDefinition(
   project: Project,
   prepared: Prepared,
   labels: Map<string, number>,
+  /** 1 = portada normal; menos de 1 estrecha huecos y logo para que quepa. */
+  coverFit = 1,
 ): TDocumentDefinitions {
   const s = resolveStyle(project.presentation),
     refs = referenceContext(project.content, project.scholarly),
@@ -792,16 +794,15 @@ export function browserDefinition(
   const cover = project.cover,
     center = project.presentation.coverId === "clasica",
     modern = project.presentation.coverId === "moderna";
+  const gap = (n: number) => Math.round(n * coverFit),
+    logoFit = ((cover.logoSize ?? 100) / 100) * (0.4 + 0.6 * coverFit);
   const coverRows: Content[] = [];
   if (cover.logo)
     coverRows.push({
       image: cover.logo.dataUrl,
-      fit: [
-        (90 * (cover.logoSize ?? 100)) / 100,
-        (60 * (cover.logoSize ?? 100)) / 100,
-      ],
+      fit: [90 * logoFit, 60 * logoFit],
       alignment: center ? "center" : "left",
-      margin: [0, 0, 0, 15],
+      margin: [0, 0, 0, gap(15)],
     });
   const top = [cover.institution, cover.school, cover.degree, cover.subject]
     .filter(Boolean)
@@ -814,13 +815,13 @@ export function browserDefinition(
       color: s.textColor,
       alignment: center ? "center" : "left",
       lineHeight: 1.3,
-      margin: [0, 0, 0, 35],
+      margin: [0, 0, 0, gap(35)],
     });
   // Marca invisible de inicio de portada: conserva el espacio sobre el título.
   coverRows.push({
     text: "\u200B",
     fontSize: 0.01,
-    margin: [0, center ? 70 : 15, 0, 22],
+    margin: [0, gap(center ? 70 : 15), 0, gap(22)],
     id: "mem-cover-start",
   });
   coverRows.push({
@@ -873,7 +874,7 @@ export function browserDefinition(
       fontSize: 12,
       alignment: center ? "center" : "left",
       lineHeight: 1.4,
-      margin: [0, center ? 70 : 20, 0, 20],
+      margin: [0, gap(center ? 70 : 20), 0, gap(20)],
     });
   coverRows.push({
     text: cover.date || "\u200B",
@@ -882,7 +883,7 @@ export function browserDefinition(
     fontSize: 11,
     color: s.textColor,
     alignment: center ? "center" : "left",
-    margin: [0, 20, 0, 0],
+    margin: [0, gap(20), 0, 0],
   });
   const contents: Content[] = [
     {

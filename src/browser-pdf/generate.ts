@@ -59,13 +59,15 @@ export async function generateBrowserPdf(
   }
   await visit(project.content, s.bodySizePt);
   let previous = new Map<string, number>();
+  // Si la portada no cabe, se reintenta con huecos y logo más ajustados.
+  let coverFit = 1;
   for (let pass = 0; pass < 6; pass++) {
     onProgress(
       pass
         ? "Actualizando el índice con sus páginas reales…"
         : "Maquetando el documento en tu navegador…",
     );
-    const definition = browserDefinition(project, prepared, previous);
+    const definition = browserDefinition(project, prepared, previous, coverFit);
     if (layout) {
       const decide = definition.pageBreakBefore;
       // pdfmake consulta cada nodo ya colocado: se anota dónde quedó cada bloque.
@@ -92,10 +94,16 @@ export async function generateBrowserPdf(
     if (
       actual.destinations.get("mem-cover-start") !== 0 ||
       (actual.destinations.get("mem-cover-end") ?? 0) !== 0
-    )
+    ) {
+      if (coverFit > 0) {
+        coverFit = Math.max(0, coverFit - 0.25);
+        pass--;
+        continue;
+      }
       throw Error(
         "Hay contenido de portada que no cabe en una página. Acorta sus datos antes de exportar.",
       );
+    }
     if (!project.scholarly.toc) return { bytes, pages: actual.pages };
     const labels = new Map<string, number>();
     for (const entry of tocEntries(refs)) {

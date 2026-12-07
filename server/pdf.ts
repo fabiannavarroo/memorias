@@ -175,6 +175,50 @@ export async function generatePdf(
         );
       });
     });
+    // Si la portada no cabe, se estrechan sus huecos y el logo antes de rechazarla.
+    await page.evaluate(() => {
+      const cover = document.querySelector<HTMLElement>(".cover");
+      if (!cover) return;
+      // Sin funciones con nombre: tsx les añade __name, que no existe en la página.
+      const parts = [
+        ...cover.querySelectorAll<HTMLElement>("p,h1,.cover-people,.cover-logo"),
+      ];
+      const rules: [string, string][] = [
+        [".project-cover-title", "margin-top"],
+        [".cover-people", "margin-top"],
+        [".project-cover-date", "padding-top"],
+        [".cover-logo", "margin-bottom"],
+        [".cover-logo", "max-height"],
+      ];
+      const base = rules.flatMap(([selector, prop]) => {
+        const element = cover.querySelector<HTMLElement>(selector);
+        return element
+          ? [
+              {
+                element,
+                prop,
+                px: parseFloat(getComputedStyle(element).getPropertyValue(prop)),
+              },
+            ]
+          : [];
+      });
+      for (
+        let fit = 0.75;
+        fit >= 0 &&
+        parts.some(
+          (e) =>
+            e.getBoundingClientRect().bottom >
+            cover.getBoundingClientRect().bottom + 2,
+        );
+        fit -= 0.25
+      )
+        for (const { element, prop, px } of base)
+          if (Number.isFinite(px))
+            element.style.setProperty(
+              prop,
+              `${prop === "max-height" ? px * (0.4 + 0.6 * fit) : px * fit}px`,
+            );
+    });
     const coverOverflow = await page.evaluate(() => {
       const cover = document.querySelector<HTMLElement>(".cover")!;
       const box = cover.getBoundingClientRect();
