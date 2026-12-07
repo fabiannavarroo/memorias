@@ -10,7 +10,7 @@ import type { Font } from "fontkit";
 import { type Project, type RichNode } from "../domain/project.js";
 import {
   chartCanvas,
-  clearBefore,
+  flowLayout,
   figureLayout,
   type AcademicData,
   type FigureData,
@@ -350,6 +350,8 @@ export function browserDefinition(
     margin: [0, 5, 0, 8],
     lineHeight: 1.15,
   });
+  /** Figuras que `flow` coloca con texto al lado (su ancho ya viene dado). */
+  const floatingIds = new Set<string>();
   function academic(
     data: AcademicData,
     id: string,
@@ -375,13 +377,14 @@ export function browserDefinition(
       };
     }
     if (data.kind === "image" || data.kind === "chart") {
-      const layout = figureLayout(data);
+      const layout = figureLayout(data),
+        floating = floatingIds.has(id);
       const label = [prefix, data.caption].filter(Boolean).join(" ");
       const cap: Content = label
         ? { ...caption(label), id: anchor, alignment: layout.captionAlign }
         : { text: "\u200B", id: anchor, fontSize: 0.01 };
       // Con texto al lado, `available` ya es el ancho de la figura.
-      const figureWidth = layout.float
+      const figureWidth = floating
         ? available
         : (available * layout.width) / 100;
       const capHeight = label
@@ -391,7 +394,7 @@ export function browserDefinition(
             figureWidth,
           ) + 16
         : 0;
-      const offset = layout.float
+      const offset = floating
         ? 0
         : layout.align === "center"
           ? (available - figureWidth) / 2
@@ -420,7 +423,7 @@ export function browserDefinition(
           { width: figureWidth, stack: [body, cap] },
         ],
         unbreakable: true,
-        margin: layout.float ? [0, 2, 0, 8] : [0, 8, 0, 6],
+        margin: floating ? [0, 2, 0, 8] : [0, 8, 0, 6],
       } as Content;
     }
     const title = [prefix, data.title].filter(Boolean).join(" "),
@@ -703,29 +706,25 @@ export function browserDefinition(
    */
   function flow(nodes: RichNode[], available: number): Content[] {
     const out: Content[] = [];
-    const clear = clearBefore(nodes);
-    const floatOf = (n: RichNode | undefined) => {
-      const data = n?.type === "academicBlock" ? n.attrs?.data : undefined;
-      return data && (data.kind === "image" || data.kind === "chart")
-        ? { data, layout: figureLayout(data) }
-        : null;
-    };
+    const { floats, clear } = flowLayout(nodes);
+    for (const i of floats.keys())
+      floatingIds.add(String(nodes[i]!.attrs?.id ?? ""));
     const GAP = 14;
     let i = 0;
     while (i < nodes.length) {
-      if (!floatOf(nodes[i])?.layout.float) {
+      if (!floats.has(i)) {
         out.push(block(nodes[i]!, available));
         i++;
         continue;
       }
       const run: { node: RichNode; data: FigureData; side: "left" | "right"; width: number }[] = [];
-      while (i < nodes.length && floatOf(nodes[i])?.layout.float) {
-        const f = floatOf(nodes[i])!;
+      while (i < nodes.length && floats.has(i)) {
+        const f = floats.get(i)!;
         run.push({
           node: nodes[i]!,
-          data: f.data,
-          side: f.layout.float!,
-          width: (available * f.layout.width) / 100,
+          data: nodes[i]!.attrs!.data as FigureData,
+          side: f.float,
+          width: (available * f.width) / 100,
         });
         i++;
       }

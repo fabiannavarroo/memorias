@@ -29,7 +29,10 @@ export interface ImageData {
   captionAlign?: "left" | "center" | "right";
   /** Sin «Figura N.» aunque la numeración esté activada. */
   unnumbered?: boolean;
-  /** Texto al lado: la figura se coloca a su lado (align) y el texto la rodea. */
+  /**
+   * Texto al lado: true lo fuerza, false lo impide y sin valor se decide solo
+   * (las figuras estrechas se colocan a un lado; ver `flowLayout`).
+   */
   wrap?: boolean;
 }
 export interface ChartData {
@@ -262,7 +265,7 @@ export function validateAcademic(value: unknown): AcademicData {
     throw Error("El elemento contiene datos no permitidos.");
   const unnumbered =
     v.unnumbered === undefined ? {} : bool(v.unnumbered) ? { unnumbered: true } : {};
-  const wrap = v.wrap === undefined ? {} : bool(v.wrap) ? { wrap: true } : {};
+  const wrap = v.wrap === undefined ? {} : { wrap: bool(v.wrap) };
   const sides = ["left", "center", "right"] as const;
   if (kind === "formula") {
     const latex = stringValue(v.latex, 3000);
@@ -419,21 +422,16 @@ export function newAcademic(kind: AcademicKind): AcademicData {
 }
 /** Elementos que se pueden colocar en la hoja: imagen o gráfica. */
 export type FigureData = ImageData | ChartData;
-/** Colocación efectiva de una figura (las gráficas antiguas ocupan todo el ancho). */
+/** Ancho, alineación y alineación del pie de una figura (con sus valores por defecto). */
 export function figureLayout(d: FigureData): {
   width: number;
   align: "left" | "center" | "right";
   captionAlign: "left" | "center" | "right";
-  /** Lado al que flota con el texto alrededor, o null si va en su propia línea. */
-  float: "left" | "right" | null;
 } {
-  const width = d.widthPercent ?? 100,
-    align = d.align ?? "center";
   return {
-    width,
-    align,
+    width: d.widthPercent ?? 100,
+    align: d.align ?? "center",
     captionAlign: d.captionAlign ?? "center",
-    float: d.wrap && width < 100 ? (align === "right" ? "right" : "left") : null,
   };
 }
 /** Tamaño del lienzo de una gráfica: las reducidas, algo más altas y con textos legibles. */
@@ -446,28 +444,59 @@ export function chartCanvas(d: ChartData): { width: number; height: number } {
 }
 /** Si las figuras de una fila dejan menos de esto, el texto empieza debajo. */
 export const MIN_TEXT_BESIDE = 30;
+/** Hasta este ancho una figura se coloca a un lado sin tener que pedirlo. */
+export const AUTO_WRAP = 60;
 type FlowNode = { type: string; attrs?: { data?: unknown } | null };
+export interface FlowFloat {
+  float: "left" | "right";
+  width: number;
+}
 /**
- * Posiciones (índices de bloque) delante de las que el texto debe empezar por
- * debajo de las figuras: tras una fila de figuras con texto al lado que no
- * deja sitio suficiente para escribir.
+ * Colocación de las figuras del documento (índices de bloque de primer nivel):
+ * cuáles flotan con el texto alrededor y delante de qué bloques el texto debe
+ * empezar por debajo. Es la misma regla para el editor y los dos PDF.
+ *
+ * - Una figura estrecha (≤ 60 %) alineada a un lado flota hacia ese lado.
+ * - Centrada, flota solo si tiene al lado otra figura estrecha, para que
+ *   queden juntas; sola sigue centrada en su línea.
+ * - «Texto al lado» activado lo fuerza (si no ocupa todo el ancho); desactivado
+ *   lo impide.
  */
-export function clearBefore(nodes: readonly FlowNode[]): Set<number> {
-  const result = new Set<number>();
+export function flowLayout(nodes: readonly FlowNode[]): {
+  floats: Map<number, FlowFloat>;
+  clear: Set<number>;
+} {
+  const figure = (i: number): FigureData | null => {
+    const n = nodes[i],
+      d = n?.attrs?.data as AcademicData | undefined;
+    return n?.type === "academicBlock" && (d?.kind === "image" || d?.kind === "chart")
+      ? d
+      : null;
+  };
+  const candidate = (d: FigureData | null) => {
+    if (!d || d.wrap === false) return false;
+    const width = figureLayout(d).width;
+    return width < 100 && (d.wrap === true || width <= AUTO_WRAP);
+  };
+  const floats = new Map<number, FlowFloat>();
+  nodes.forEach((_, i) => {
+    const d = figure(i);
+    if (!candidate(d)) return;
+    const { width, align } = figureLayout(d!);
+    if (align !== "center") floats.set(i, { float: align, width });
+    else if (d!.wrap === true || candidate(figure(i - 1)) || candidate(figure(i + 1)))
+      floats.set(i, { float: "left", width });
+  });
+  const clear = new Set<number>();
   let used = 0;
-  nodes.forEach((node, i) => {
-    const data = node.attrs?.data as AcademicData | undefined;
-    const layout =
-      node.type === "academicBlock" &&
-      (data?.kind === "image" || data?.kind === "chart")
-        ? figureLayout(data)
-        : null;
-    if (layout?.float) {
-      used += layout.width;
+  nodes.forEach((_, i) => {
+    const f = floats.get(i);
+    if (f) {
+      used += f.width;
       return;
     }
-    if (used > 100 - MIN_TEXT_BESIDE) result.add(i);
+    if (used > 100 - MIN_TEXT_BESIDE) clear.add(i);
     used = 0;
   });
-  return result;
+  return { floats, clear };
 }

@@ -1,19 +1,10 @@
 import { blockAnchor, renderReference } from "../scholarly/render.js";
 import type { ReferenceContext } from "../scholarly/model.js";
 import { academicHtml } from "../academic/render.js";
-import {
-  clearBefore,
-  figureLayout,
-  type AcademicData,
-} from "../academic/data.js";
+import { flowLayout, type FlowFloat } from "../academic/data.js";
 /** Figura con texto al lado: el contenedor flota con el ancho de la figura. */
-function wrapAttrs(data: AcademicData): string {
-  if (data.kind !== "image" && data.kind !== "chart") return "";
-  const layout = figureLayout(data);
-  return layout.float
-    ? ` data-wrap="${layout.float}" style="width:${layout.width}%"`
-    : "";
-}
+const wrapAttrs = (float?: FlowFloat) =>
+  float ? ` data-wrap="${float.float}" style="width:${float.width}%"` : "";
 import type { RichNode } from "../domain/project.js";
 // Kept independent from Tiptap and the DOM: only validated nodes reach this renderer.
 const escape = (value: string) =>
@@ -54,6 +45,8 @@ export function renderRichText(
   node: RichNode,
   context?: ReferenceContext,
   path: number[] = [],
+  /** Colocación de la figura, calculada por el documento (`flowLayout`). */
+  float?: FlowFloat,
 ): string {
   // El documento pinta sus bloques él mismo (con los despejes de figuras).
   const body =
@@ -77,7 +70,7 @@ export function renderRichText(
         ? marked(renderReference(node, context), node)
         : "[Referencia]";
     case "academicBlock":
-      return `<div${id} class="academic-object" data-kind="${node.attrs!.data!.kind}"${wrapAttrs(node.attrs!.data!)}>${academicHtml(node.attrs!.data!, context?.byId.get(key)?.prefix ?? "")}</div>`;
+      return `<div${id} class="academic-object" data-kind="${node.attrs!.data!.kind}"${wrapAttrs(float)}>${academicHtml(node.attrs!.data!, context?.byId.get(key)?.prefix ?? "", !!float)}</div>`;
     case "inlineFormula":
       return marked(
         `<span${id} class="academic-inline">${academicHtml(node.attrs!.data!)}</span>`,
@@ -85,13 +78,13 @@ export function renderRichText(
       );
     case "doc": {
       // Tras una fila de figuras que no deja sitio, el texto sigue debajo.
-      const clear = clearBefore(node.content ?? []);
+      const { floats, clear } = flowLayout(node.content ?? []);
       return (
         node.content
           ?.map(
             (child, i) =>
               (clear.has(i) ? '<div class="float-clear"></div>' : "") +
-              renderRichText(child, context, [...path, i]),
+              renderRichText(child, context, [...path, i], floats.get(i)),
           )
           .join("") ?? ""
       );

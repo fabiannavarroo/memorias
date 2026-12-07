@@ -271,7 +271,15 @@ function axesOption(
     ],
   };
 }
-export function academicHtml(input: AcademicData, prefix = ""): string {
+/**
+ * HTML de un elemento académico. `floating`: la figura va con texto al lado y
+ * su ancho lo lleva el contenedor que flota.
+ */
+export function academicHtml(
+  input: AcademicData,
+  prefix = "",
+  floating = false,
+): string {
   const d = validateAcademic(input),
     e = escapeAcademic;
   if (d.kind === "formula")
@@ -286,7 +294,7 @@ export function academicHtml(input: AcademicData, prefix = ""): string {
   if (d.kind === "image" || d.kind === "chart") {
     // Con texto al lado, el ancho lo lleva el contenedor que flota.
     const layout = figureLayout(d),
-      width = layout.float ? 100 : layout.width;
+      width = floating ? 100 : layout.width;
     const body =
       d.kind === "image"
         ? `<img src="${d.image.dataUrl}" alt="${e(d.alt)}">`

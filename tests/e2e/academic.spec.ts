@@ -486,6 +486,17 @@ test("Imágenes y gráficas se colocan con texto al lado y cambian de tamaño", 
   await expect(slider).toHaveAttribute("aria-valuenow", "60");
   await slider.press("ArrowLeft");
   await expect(slider).toHaveAttribute("aria-valuenow", "55");
-  await chart.getByRole("button", { name: "Centro", exact: true }).click();
+  // Pulsar el asa sin arrastrar no cambia el tamaño (antes la encogía).
+  const handle = chart.locator(".image-handle.se");
+  for (let k = 0; k < 3; k++) await handle.click();
+  await expect(slider).toHaveAttribute("aria-valuenow", "55");
+  // Desactivado, vuelve a su propia línea aunque sea estrecha.
+  await chart.getByRole("button", { name: "Texto al lado" }).click();
   await expect(editor.locator('[data-wrap="left"]')).toHaveCount(3);
+  // Dos figuras centradas y reducidas quedan una junto a otra sin pedirlo.
+  const pair = editor.locator('[data-academic-kind="chart"]');
+  const first = pair.nth(0);
+  await first.locator(".chart-frame").click();
+  await first.getByRole("button", { name: "Centro", exact: true }).click();
+  await expect(editor.locator('[data-wrap]:not([data-wrap=""]) [data-academic-kind="chart"]')).toHaveCount(2);
 });

@@ -6,7 +6,12 @@ import {
   type PointerEvent,
 } from "react";
 import type { NodeViewProps } from "@tiptap/react";
-import { figureLayout, type FigureData } from "../academic/data.js";
+import {
+  AUTO_WRAP,
+  figureLayout,
+  type FigureData,
+  type FlowFloat,
+} from "../academic/data.js";
 import { renderChart } from "../academic/render.js";
 import NumberToggle from "./number-toggle.js";
 const ALIGNS = [
@@ -23,6 +28,7 @@ const clamp = (value: number) => Math.min(100, Math.max(10, Math.round(value)));
 export default function ImageView({
   props,
   data,
+  float,
   prefix,
   canMoveUp,
   canMoveDown,
@@ -31,6 +37,8 @@ export default function ImageView({
 }: {
   props: NodeViewProps;
   data: FigureData;
+  /** Colocación con texto al lado (o null si va en su propia línea). */
+  float: FlowFloat | null;
   prefix: string;
   canMoveUp: boolean;
   canMoveDown: boolean;
@@ -72,13 +80,12 @@ export default function ImageView({
   }
   /** Con texto al lado, el ancho lo lleva el contenedor que flota. */
   const floating = () =>
-    layout.float
+    float
       ? (figure.current?.closest("[data-wrap]") as HTMLElement | null)
       : null;
   function start(corner: (typeof CORNERS)[number], e: PointerEvent) {
-    const box = figure.current?.getBoundingClientRect(),
-      container = lineWidth();
-    if (!box || !container) return;
+    const container = lineWidth();
+    if (!container) return;
     e.preventDefault();
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -86,15 +93,19 @@ export default function ImageView({
     const side = corner.endsWith("e") ? 1 : -1;
     drag.current = {
       x: e.clientX,
-      width: box.width,
+      // Se parte del ancho guardado, no del medido: la figura medida es algo
+      // más estrecha (separación, bordes) y un simple clic la encogía.
+      width: (layout.width / 100) * container,
       container,
-      sign: side * (layout.align === "center" && !layout.float ? 2 : 1),
+      sign: side * (layout.align === "center" && !float ? 2 : 1),
     };
     setLive(layout.width);
   }
   function move(e: PointerEvent) {
     const d = drag.current;
     if (!d) return;
+    // Un temblor al hacer clic no cambia el tamaño.
+    if (Math.abs(e.clientX - d.x) < 3 && live === layout.width) return;
     const next = clamp(
       ((d.width + (e.clientX - d.x) * d.sign) / d.container) * 100,
     );
@@ -126,7 +137,7 @@ export default function ImageView({
     <figure
       ref={figure}
       className={`academic-${data.kind} align-${layout.align} image-figure`}
-      style={{ width: layout.float ? "100%" : `${width}%` }}
+      style={{ width: float ? "100%" : `${width}%` }}
     >
       <div
         className="image-toolbar"
@@ -148,14 +159,7 @@ export default function ImageView({
               key={value}
               type="button"
               aria-pressed={layout.align === value}
-              // Centrada no puede tener texto a los lados.
-              onClick={() =>
-                update(
-                  value === "center"
-                    ? { align: value, wrap: false }
-                    : { align: value },
-                )
-              }
+              onClick={() => update({ align: value })}
             >
               {name}
             </button>
@@ -163,17 +167,16 @@ export default function ImageView({
         </span>
         <button
           type="button"
-          aria-pressed={!!layout.float}
-          title="El texto rodea la figura. Dos figuras con texto al lado que quepan en la línea quedan una junto a otra."
+          aria-pressed={!!float}
+          title={`El texto rodea la figura y otras figuras pueden ponerse a su lado. Las figuras de hasta el ${AUTO_WRAP} % lo hacen solas.`}
           onClick={() =>
             update(
-              layout.float
+              float
                 ? { wrap: false }
                 : {
                     wrap: true,
-                    align: layout.align === "right" ? "right" : "left",
-                    // A todo el ancho no queda sitio para el texto.
-                    ...(layout.width > 60 ? { widthPercent: 45 } : {}),
+                    // A todo el ancho no queda sitio al lado.
+                    ...(layout.width > AUTO_WRAP ? { widthPercent: 45 } : {}),
                   },
             )
           }
@@ -276,14 +279,20 @@ export default function ImageView({
       {/* El pie se escribe directamente en la hoja, como en un procesador de textos. */}
       <figcaption style={{ textAlign: captionAlign }}>
         {prefix ? <span className="figure-prefix">{prefix} </span> : null}
-        <input
+        {/* Área de una línea que salta de línea si no cabe, como en el PDF. */}
+        <textarea
           className="sheet-input figure-caption"
           aria-label="Pie de la figura"
           placeholder="Escribe el pie de la figura"
           maxLength={500}
-          size={Math.max(8, Math.min(60, data.caption.length + 1))}
+          rows={1}
           value={data.caption}
-          onChange={(e) => update({ caption: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.preventDefault();
+          }}
+          onChange={(e) =>
+            update({ caption: e.target.value.replace(/\n/g, " ") })
+          }
         />
       </figcaption>
     </figure>

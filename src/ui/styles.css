@@ -3357,6 +3357,10 @@ summary::-webkit-details-marker {
   max-width: 100%;
   field-sizing: content;
   font-style: inherit;
+  resize: none;
+  overflow: hidden;
+  vertical-align: top;
+  line-height: inherit;
 }
 .academic-image figcaption {
   margin-top: 4px;

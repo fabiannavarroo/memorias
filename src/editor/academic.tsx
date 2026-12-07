@@ -8,15 +8,23 @@ import {
 import { useMemo, useContext } from "react";
 import {
   KIND_LABELS,
-  figureLayout,
   validateAcademic,
   type AcademicData,
+  type FlowFloat,
 } from "../academic/data.js";
 import { academicHtml } from "../academic/render.js";
 import ImageView from "./image-view.js";
 import TableView from "./table-view.js";
 type Options = {
   onEdit: (pos: number, data: AcademicData, id: string | null) => void;
+};
+/** Colocación con texto al lado que decide el documento (plugin FigureFlow). */
+const floatOf = (props: NodeViewProps): FlowFloat | null => {
+  for (const d of props.decorations ?? []) {
+    const spec = (d as { spec?: { float?: FlowFloat } }).spec;
+    if (spec?.float) return spec.float;
+  }
+  return null;
 };
 function AcademicView(props: NodeViewProps) {
   const data = props.node.attrs.data as AcademicData;
@@ -88,6 +96,7 @@ function AcademicView(props: NodeViewProps) {
         <ImageView
           props={props}
           data={data}
+          float={floatOf(props)}
           prefix={prefix}
           canMoveUp={index > 0}
           canMoveDown={!!resolved && index < resolved.parent.childCount - 1}
@@ -219,19 +228,7 @@ function academicNode(name: string, inline: boolean) {
       ];
     },
     addNodeView() {
-      return ReactNodeViewRenderer(AcademicView, {
-        // Texto al lado: el contenedor del bloque flota con el ancho de la figura.
-        attrs: ({ node }) => {
-          const data = node.attrs.data as AcademicData | null;
-          const layout =
-            data && (data.kind === "image" || data.kind === "chart")
-              ? figureLayout(data)
-              : null;
-          return layout?.float
-            ? { "data-wrap": layout.float, style: `width:${layout.width}%` }
-            : { "data-wrap": "", style: "" };
-        },
-      });
+      return ReactNodeViewRenderer(AcademicView);
     },
   });
 }

@@ -2,7 +2,7 @@ import { Extension, Node, mergeAttributes } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { clearBefore } from "../academic/data.js";
+import { flowLayout } from "../academic/data.js";
 export const PageBreak = Node.create({
   name: "pageBreak",
   group: "block",
@@ -74,39 +74,64 @@ export const BlockIdentity = Extension.create({
   },
 });
 
-function clearDecorations(doc: PMNode): DecorationSet {
-  const nodes: { type: string; attrs: { data?: unknown }; offset: number }[] =
-    [];
+function flowDecorations(doc: PMNode): DecorationSet {
+  const nodes: {
+    type: string;
+    attrs: { data?: unknown };
+    offset: number;
+    size: number;
+  }[] = [];
   doc.forEach((node, offset) =>
-    nodes.push({ type: node.type.name, attrs: node.attrs, offset }),
+    nodes.push({
+      type: node.type.name,
+      attrs: node.attrs,
+      offset,
+      size: node.nodeSize,
+    }),
   );
-  const decorations = [...clearBefore(nodes)].map((i) =>
-    Decoration.widget(
-      nodes[i]!.offset,
-      () => {
-        const el = document.createElement("div");
-        el.className = "float-clear";
-        el.setAttribute("aria-hidden", "true");
-        return el;
-      },
-      { side: -1, key: `float-clear-${i}` },
-    ),
-  );
+  const { floats, clear } = flowLayout(nodes);
+  const decorations: Decoration[] = [];
+  for (const [i, f] of floats) {
+    const n = nodes[i]!;
+    // El contenedor del bloque flota; la vista lee la colocación de `spec`.
+    decorations.push(
+      Decoration.node(
+        n.offset,
+        n.offset + n.size,
+        { "data-wrap": f.float, style: `width:${f.width}%` },
+        { float: f },
+      ),
+    );
+  }
+  for (const i of clear)
+    decorations.push(
+      Decoration.widget(
+        nodes[i]!.offset,
+        () => {
+          const el = document.createElement("div");
+          el.className = "float-clear";
+          el.setAttribute("aria-hidden", "true");
+          return el;
+        },
+        { side: -1, key: `float-clear-${i}` },
+      ),
+    );
   return DecorationSet.create(doc, decorations);
 }
 /**
- * Tras una fila de figuras con texto al lado que no deja sitio para escribir,
- * el texto sigue por debajo (igual que en los PDF).
+ * Coloca las figuras con el texto alrededor (las estrechas, solas) y hace que
+ * el texto siga debajo cuando una fila de figuras no deja sitio, igual que en
+ * los PDF.
  */
-export const FloatClear = Extension.create({
-  name: "floatClear",
+export const FigureFlow = Extension.create({
+  name: "figureFlow",
   addProseMirrorPlugins() {
     return [
       new Plugin({
-        key: new PluginKey("floatClear"),
+        key: new PluginKey("figureFlow"),
         state: {
-          init: (_, state) => clearDecorations(state.doc),
-          apply: (tr, old) => (tr.docChanged ? clearDecorations(tr.doc) : old),
+          init: (_, state) => flowDecorations(state.doc),
+          apply: (tr, old) => (tr.docChanged ? flowDecorations(tr.doc) : old),
         },
         props: {
           decorations(state) {

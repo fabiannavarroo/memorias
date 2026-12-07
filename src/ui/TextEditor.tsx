@@ -54,7 +54,7 @@ import {
 } from "../domain/project.js";
 import {
   BlockIdentity,
-  FloatClear,
+  FigureFlow,
   PageBreak,
 } from "../editor/extensions.js";
 import {
@@ -463,7 +463,7 @@ export default function TextEditor({
       BackgroundColor,
       FontSize,
       BlockIdentity,
-      FloatClear,
+      FigureFlow,
       PageBreak,
       Pagination.configure({
         onPages: (pages) => callbacks.current.onPages?.(pages),
