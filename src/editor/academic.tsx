@@ -161,7 +161,9 @@ function AcademicView(props: NodeViewProps) {
 /** Fórmula pegada: se valida igual que una escrita; si falla, queda como texto. */
 function pastedFormula(el: HTMLElement, display: boolean) {
   const latex =
-    el.getAttribute(display ? "data-memorias-latex-block" : "data-memorias-latex") ?? "";
+    el.getAttribute(
+      display ? "data-memorias-latex-block" : "data-memorias-latex",
+    ) ?? "";
   try {
     const data = validateAcademic({ kind: "formula", latex, display });
     academicHtml(data);
@@ -189,6 +191,10 @@ function pastedImage(el: HTMLElement) {
     return false;
   }
 }
+const specsOf = (decorations: readonly unknown[]) =>
+  JSON.stringify(
+    decorations.map((d) => (d as { spec?: unknown }).spec ?? null),
+  );
 function academicNode(name: string, inline: boolean) {
   return Node.create<Options>({
     name,
@@ -228,7 +234,25 @@ function academicNode(name: string, inline: boolean) {
       ];
     },
     addNodeView() {
-      return ReactNodeViewRenderer(AcademicView);
+      // Se vuelve a pintar también si solo cambian las decoraciones: colocación
+      // con texto al lado y saltos de hoja entre filas de tabla.
+      return ReactNodeViewRenderer(AcademicView, {
+        update: ({
+          oldNode,
+          newNode,
+          oldDecorations,
+          newDecorations,
+          updateProps,
+        }) => {
+          if (oldNode.type !== newNode.type) return false;
+          if (
+            oldNode !== newNode ||
+            specsOf(oldDecorations) !== specsOf(newDecorations)
+          )
+            updateProps();
+          return true;
+        },
+      });
     },
   });
 }

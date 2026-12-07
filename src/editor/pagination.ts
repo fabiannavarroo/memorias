@@ -23,6 +23,21 @@ interface Gap {
   last: boolean;
   /** Separador dentro de un párrafo, entre dos líneas. */
   inline: boolean;
+  /** Fila de tabla delante de la que empieza la hoja (la dibuja la tabla). */
+  row?: number;
+  /** Lo que el separador sobresale de su contenedor para llegar al borde. */
+  left?: number;
+  right?: number;
+}
+/** Hoja nueva dentro de una tabla, delante de la fila `row`. */
+export interface RowGap {
+  row: number;
+  /** Alturas de: final de la hoja, hueco entre hojas y margen superior. */
+  end: number;
+  band: number;
+  start: number;
+  left: number;
+  right: number;
 }
 interface Layout {
   gaps: Gap[];
@@ -37,6 +52,19 @@ const MIN_LINES = 2;
 const EMPTY: Layout = { gaps: [], top: 0, bottom: 0, side: 0, right: 0 };
 const same = (a: Layout, b: Layout) => JSON.stringify(a) === JSON.stringify(b);
 const SPLITTABLE = new Set(["paragraph"]);
+/** Bloques que se parten entre sus elementos: listas, citas y tablas. */
+const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
+const ITEMS = new Set(["listItem", "taskItem"]);
+/** Filas de tabla con la hoja nueva que empieza delante de cada una. */
+export function rowGapsOf(
+  decorations: readonly unknown[] | undefined,
+): RowGap[] {
+  for (const d of decorations ?? []) {
+    const rows = (d as { spec?: { pageRows?: RowGap[] } }).spec?.pageRows;
+    if (rows) return rows;
+  }
+  return [];
+}
 const schedulers = new WeakMap<EditorView, () => void>();
 /** Vuelve a paginar, por ejemplo al llegar una maquetación nueva del PDF. */
 export function repaginate(view: EditorView) {
@@ -47,8 +75,8 @@ function separator(gap: Gap, layout: Layout): HTMLElement {
   el.className = `page-gap${gap.last ? " page-end" : ""}${gap.inline ? " page-gap-inline" : ""}`;
   el.contentEditable = "false";
   el.setAttribute("aria-hidden", "true");
-  el.style.marginLeft = `-${layout.side}px`;
-  el.style.marginRight = `-${layout.right}px`;
+  el.style.marginLeft = `-${gap.left ?? layout.side}px`;
+  el.style.marginRight = `-${gap.right ?? layout.right}px`;
   const part = (className: string, height: number) => {
     const child = document.createElement("span");
     child.className = className;
@@ -58,26 +86,140 @@ function separator(gap: Gap, layout: Layout): HTMLElement {
   // El margen inferior de la última hoja ya lo pone el propio editor.
   el.append(part("page-gap-end", gap.fill + (gap.last ? 0 : layout.bottom)));
   if (!gap.last)
-    el.append(
-      part("page-gap-band", SPACE),
-      part("page-gap-start", layout.top),
-    );
+    el.append(part("page-gap-band", SPACE), part("page-gap-start", layout.top));
   return el;
 }
 function decorations(state: EditorState): DecorationSet {
   const layout = key.getState(state) ?? EMPTY;
-  return DecorationSet.create(
-    state.doc,
-    layout.gaps
-      .filter((g) => g.pos <= state.doc.content.size)
-      .map((g) =>
-        Decoration.widget(g.pos, () => separator(g, layout), {
-          side: g.last ? 1 : -1,
-          ignoreSelection: true,
-          key: `page-${g.page}-${g.fill}-${g.last}-${g.inline}-${layout.top}-${layout.bottom}-${layout.side}`,
-        }),
+  const size = state.doc.content.size;
+  const widgets = layout.gaps
+    .filter((g) => g.pos <= size && g.row === undefined)
+    .map((g) =>
+      Decoration.widget(g.pos, () => separator(g, layout), {
+        side: g.last ? 1 : -1,
+        ignoreSelection: true,
+        key: `page-${g.page}-${g.fill}-${g.last}-${g.inline}-${g.left}-${g.right}-${layout.top}-${layout.bottom}-${layout.side}`,
+      }),
+    );
+  // Las tablas son un único nodo: reciben sus saltos y los dibujan entre filas.
+  const rows = new Map<number, RowGap[]>();
+  for (const g of layout.gaps) {
+    if (g.row === undefined) continue;
+    const list = rows.get(g.pos) ?? [];
+    list.push({
+      row: g.row,
+      end: g.fill + layout.bottom,
+      band: SPACE,
+      start: layout.top,
+      left: g.left ?? layout.side,
+      right: g.right ?? layout.right,
+    });
+    rows.set(g.pos, list);
+  }
+  const nodes = [...rows].flatMap(([pos, pageRows]) => {
+    const node = state.doc.nodeAt(pos);
+    return node && pos + node.nodeSize <= size
+      ? [Decoration.node(pos, pos + node.nodeSize, {}, { pageRows })]
+      : [];
+  });
+  return DecorationSet.create(state.doc, [...widgets, ...nodes]);
+}
+interface Cut {
+  /** Posición del documento donde se pone el separador. */
+  pos: number;
+  /** Fila de la tabla, si el corte es entre filas. */
+  row?: number;
+  /** Altura natural, respecto a la hoja, donde empieza la parte siguiente. */
+  top: number;
+  left: number;
+  right: number;
+  /** Hoja del PDF donde empieza esa parte, si se conoce. */
+  page?: number;
+}
+/**
+ * Dónde se puede partir un bloque que no es un párrafo: entre los elementos de
+ * una lista (también anidados), entre los bloques de una cita o entre las filas
+ * de una tabla. Devuelve los cortes ordenados de arriba abajo.
+ */
+function cutsOf(
+  view: EditorView,
+  node: import("@tiptap/pm/model").Node,
+  offset: number,
+  el: HTMLElement,
+  sheet: DOMRect,
+  pageOf: (node: import("@tiptap/pm/model").Node) => number | undefined,
+): Cut[] {
+  const origin = sheet.top;
+  const edges = (container: Element) => {
+    const rect = container.getBoundingClientRect(),
+      css = getComputedStyle(container);
+    return {
+      left: Math.max(
+        0,
+        rect.left +
+          (parseFloat(css.paddingLeft) || 0) +
+          (parseFloat(css.borderLeftWidth) || 0) -
+          sheet.left,
       ),
-  );
+      right: Math.max(
+        0,
+        sheet.right -
+          (rect.right -
+            (parseFloat(css.paddingRight) || 0) -
+            (parseFloat(css.borderRightWidth) || 0)),
+      ),
+    };
+  };
+  const cuts: Cut[] = [];
+  const top = el.getBoundingClientRect().top - origin;
+  if (node.type.name === "academicBlock") {
+    const table = el.querySelector("table");
+    if (!table) return [];
+    const rows = [...table.querySelectorAll(":scope > tbody > tr")].filter(
+      (tr) => !tr.classList.contains("page-gap-row"),
+    );
+    const { header } = (node.attrs.data ?? {}) as { header?: boolean };
+    const box = table.getBoundingClientRect();
+    const left = Math.max(0, box.left - sheet.left),
+      right = Math.max(0, sheet.right - box.right);
+    // El encabezado no se queda solo al final de una hoja.
+    rows.forEach((tr, row) => {
+      if (row < (header ? 2 : 1)) return;
+      cuts.push({
+        pos: offset,
+        row,
+        top: tr.getBoundingClientRect().top - origin,
+        left,
+        right,
+      });
+    });
+    return cuts;
+  }
+  const list = LISTS.has(node.type.name);
+  if (!list && node.type.name !== "blockquote") return [];
+  node.descendants((child, pos, parent) => {
+    const usable = list
+      ? ITEMS.has(child.type.name)
+      : parent === node && child.isBlock;
+    if (usable) {
+      const at = offset + 1 + pos;
+      const dom = view.nodeDOM(at);
+      if (dom instanceof HTMLElement && dom.parentElement) {
+        const childTop = dom.getBoundingClientRect().top - origin;
+        const page = pageOf(child);
+        if (childTop > top + 1)
+          cuts.push({
+            pos: at,
+            top: childTop,
+            ...edges(dom.parentElement),
+            ...(page === undefined ? {} : { page }),
+          });
+      }
+    }
+    // En una cita solo cuentan sus bloques directos.
+    return list || parent !== node;
+  });
+  return cuts.sort((a, b) => a.top - b.top);
 }
 /** Primera posición de texto cuya línea empieza en `y` o más abajo. */
 function lineStart(
@@ -99,7 +241,11 @@ function lineStart(
     const rect = range.getClientRects()[0] ?? range.getBoundingClientRect();
     return rect.top - origin;
   };
-  for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+  for (
+    let n = walker.nextNode() as Text | null;
+    n;
+    n = walker.nextNode() as Text | null
+  ) {
     const length = n.data.length;
     if (!length || topOf(n, length - 1) < y - 1) continue;
     let low = 0,
@@ -124,7 +270,11 @@ function measure(view: EditorView, map: PageMap | null): Layout {
     dom.classList.remove("paginating");
   }
 }
-function compute(view: EditorView, dom: HTMLElement, map: PageMap | null): Layout {
+function compute(
+  view: EditorView,
+  dom: HTMLElement,
+  map: PageMap | null,
+): Layout {
   const css = getComputedStyle(dom);
   const top = parseFloat(css.paddingTop) || 0,
     bottom = parseFloat(css.paddingBottom) || 0,
@@ -136,7 +286,8 @@ function compute(view: EditorView, dom: HTMLElement, map: PageMap | null): Layou
   const page = dom.offsetWidth * (landscape ? 210 / 297 : 297 / 210);
   const content = page - top - bottom;
   if (content < 100) return EMPTY;
-  const origin = dom.getBoundingClientRect().top;
+  const sheet = dom.getBoundingClientRect();
+  const origin = sheet.top;
   const gaps: Gap[] = [];
   // Coordenadas naturales; `shift` es lo que añaden los separadores ya puestos.
   let pageEnd = top + content,
@@ -146,9 +297,14 @@ function compute(view: EditorView, dom: HTMLElement, map: PageMap | null): Layou
     first = true,
     used = top,
     pdfPage: number | null = null;
-  const breakAt = (pos: number, at: number, inline: boolean) => {
+  const breakAt = (
+    pos: number,
+    at: number,
+    inline: boolean,
+    extra: Partial<Gap> = {},
+  ) => {
     const fill = Math.max(0, pageEnd - at);
-    gaps.push({ pos, fill, page: number, last: false, inline });
+    gaps.push({ pos, fill, page: number, last: false, inline, ...extra });
     const added = fill + bottom + SPACE + top;
     shift += added;
     number += 1;
@@ -182,6 +338,9 @@ function compute(view: EditorView, dom: HTMLElement, map: PageMap | null): Layou
       height = rect.height;
     let start = naturalTop + shift;
     const info = infoOf(node);
+    const cuts = SPLITTABLE.has(node.type.name)
+      ? []
+      : cutsOf(view, node, offset, el, sheet, (child) => infoOf(child)?.page);
     const lineHeight =
       parseFloat(getComputedStyle(el).lineHeight) ||
       parseFloat(getComputedStyle(el).fontSize) * 1.4;
@@ -196,14 +355,16 @@ function compute(view: EditorView, dom: HTMLElement, map: PageMap | null): Layou
       const orphanTitle =
         node.type.name === "heading" &&
         nextEl instanceof HTMLElement &&
-        start + height + Math.min(nextEl.offsetHeight, lineHeight * 2) > pageEnd;
+        start + height + Math.min(nextEl.offsetHeight, lineHeight * 2) >
+          pageEnd;
       const linesBefore = Math.floor((pageEnd - start) / lineHeight);
-      const canSplit =
-        SPLITTABLE.has(node.type.name) &&
-        linesBefore >= MIN_LINES &&
-        height / lineHeight >= MIN_LINES * 2;
-      newPage ||=
-        (overflow && height <= content && !canSplit) || orphanTitle;
+      // Una lista o tabla se parte si al menos su primer elemento cabe.
+      const canSplit = cuts.length
+        ? cuts[0]!.top - naturalTop <= pageEnd - start
+        : SPLITTABLE.has(node.type.name) &&
+          linesBefore >= MIN_LINES &&
+          height / lineHeight >= MIN_LINES * 2;
+      newPage ||= (overflow && height <= content && !canSplit) || orphanTitle;
     }
     // El propio salto de página nunca abre hoja: la abre lo que le sigue.
     if (node.type.name === "pageBreak") newPage = false;
@@ -249,11 +410,57 @@ function compute(view: EditorView, dom: HTMLElement, map: PageMap | null): Layou
         if (info && pdfPage !== null) pdfPage += 1;
       }
     }
-    // Tras un bloque que ocupa varias hojas en el PDF, se sigue en la última.
-    if (info && !SPLITTABLE.has(node.type.name))
-      pdfPage = info.page + info.pages - 1;
-    // Un bloque más alto que una hoja (tabla, imagen) continúa en las siguientes.
-    if (height > content && !SPLITTABLE.has(node.type.name))
+    // Listas, citas y tablas que siguen en la hoja siguiente: se parten entre
+    // elementos o filas. Si el PDF parte el bloque y aquí no se puede, la hoja
+    // del PDF no se da por empezada: la abre el bloque siguiente.
+    if (cuts.length) {
+      let segment = naturalTop,
+        next = 0,
+        splits = info ? info.pages - 1 : Infinity;
+      for (let guard = 0; guard < 400 && splits > 0; guard++) {
+        // Altura natural donde termina la hoja actual.
+        let limit = pageEnd - shift;
+        if (info && segment === naturalTop) {
+          const after = nextInfo(index);
+          const head = 1 - info.ratio;
+          const share =
+            after && info.pages === 2 && after.page === info.page + 1
+              ? head / (head + Math.max(after.ratio, 0.001))
+              : null;
+          limit =
+            naturalTop + (share !== null ? share * height : head * content);
+        }
+        if (!info && naturalTop + height <= limit + 1) break;
+        while (next < cuts.length && cuts[next]!.top <= segment + 1) next += 1;
+        if (next >= cuts.length) break;
+        // El último corte que aún cabe; si ninguno cabe, el primero posible.
+        let pick = next;
+        // Si el PDF dice en qué hoja cae cada elemento, se corta donde él.
+        const exact =
+          pdfPage === null
+            ? -1
+            : cuts.findIndex(
+                (c, i) =>
+                  i >= next && c.page !== undefined && c.page > pdfPage!,
+              );
+        if (exact >= 0) pick = exact;
+        else
+          while (pick + 1 < cuts.length && cuts[pick + 1]!.top <= limit + 1)
+            pick += 1;
+        const cut = cuts[pick]!;
+        breakAt(cut.pos, cut.top + shift, false, {
+          ...(cut.row === undefined ? {} : { row: cut.row }),
+          left: Math.round(cut.left),
+          right: Math.round(cut.right),
+        });
+        segment = cut.top;
+        next = pick + 1;
+        splits -= 1;
+        if (info && pdfPage !== null) pdfPage += 1;
+      }
+    }
+    // Un bloque más alto que una hoja (imagen) continúa en las siguientes.
+    else if (height > content && !SPLITTABLE.has(node.type.name))
       while (start + height > pageEnd) pageEnd += content;
     forced = node.type.name === "pageBreak";
     first = false;
@@ -289,7 +496,8 @@ export const Pagination = Extension.create<{
         key,
         state: {
           init: () => EMPTY,
-          apply: (tr, value) => (tr.getMeta(key) as Layout | undefined) ?? value,
+          apply: (tr, value) =>
+            (tr.getMeta(key) as Layout | undefined) ?? value,
         },
         props: { decorations },
         view(view) {

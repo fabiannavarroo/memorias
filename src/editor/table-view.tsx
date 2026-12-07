@@ -1,5 +1,6 @@
 import NumberToggle from "./number-toggle.js";
-import { useState } from "react";
+import { Fragment, useState } from "react";
+import { rowGapsOf, type RowGap } from "./pagination.js";
 import type { NodeViewProps } from "@tiptap/react";
 import type { TableData } from "../academic/data.js";
 const MAX_ROWS = 201,
@@ -32,8 +33,9 @@ export default function TableView({
   onEdit: () => void;
 }) {
   // Sin celda enfocada, «+ Fila» y «+ Columna» añaden al final.
-  const [focus, setFocus] = useState<{ row: number; col: number } | null>(
-    null,
+  const [focus, setFocus] = useState<{ row: number; col: number } | null>(null);
+  const pageRows = new Map<number, RowGap>(
+    rowGapsOf(props.decorations).map((g) => [g.row, g]),
   );
   const rows = data.cells.length,
     cols = data.cells[0]!.length;
@@ -110,23 +112,27 @@ export default function TableView({
         <tbody>
           {data.cells.map((r, i) => {
             const Cell = data.header && i === 0 ? "th" : "td";
+            const gap = pageRows.get(i);
             return (
-              <tr key={i}>
-                {r.map((value, j) => (
-                  <Cell key={j} style={{ textAlign: data.aligns[j] }}>
-                    <textarea
-                      className="sheet-cell"
-                      aria-label={`Fila ${i + 1}, columna ${j + 1}`}
-                      maxLength={2000}
-                      rows={Math.max(1, value.split("\n").length)}
-                      value={value}
-                      style={{ textAlign: data.aligns[j] }}
-                      onFocus={() => setFocus({ row: i, col: j })}
-                      onChange={(e) => setCell(i, j, e.target.value)}
-                    />
-                  </Cell>
-                ))}
-              </tr>
+              <Fragment key={i}>
+                {gap ? <PageGapRow gap={gap} cols={cols} /> : null}
+                <tr>
+                  {r.map((value, j) => (
+                    <Cell key={j} style={{ textAlign: data.aligns[j] }}>
+                      <textarea
+                        className="sheet-cell"
+                        aria-label={`Fila ${i + 1}, columna ${j + 1}`}
+                        maxLength={2000}
+                        rows={Math.max(1, value.split("\n").length)}
+                        value={value}
+                        style={{ textAlign: data.aligns[j] }}
+                        onFocus={() => setFocus({ row: i, col: j })}
+                        onChange={(e) => setCell(i, j, e.target.value)}
+                      />
+                    </Cell>
+                  ))}
+                </tr>
+              </Fragment>
             );
           })}
         </tbody>
@@ -204,5 +210,30 @@ export default function TableView({
         </button>
       </div>
     </div>
+  );
+}
+
+/**
+ * Hoja nueva entre dos filas (vista por páginas). Va con una fila oculta para
+ * que las filas alternas sigan con el mismo color.
+ */
+function PageGapRow({ gap, cols }: { gap: RowGap; cols: number }) {
+  return (
+    <>
+      <tr className="page-gap-row" aria-hidden="true">
+        <td colSpan={cols}>
+          <span
+            className="page-gap"
+            contentEditable={false}
+            style={{ marginLeft: -gap.left, marginRight: -gap.right }}
+          >
+            <span className="page-gap-end" style={{ height: gap.end }} />
+            <span className="page-gap-band" style={{ height: gap.band }} />
+            <span className="page-gap-start" style={{ height: gap.start }} />
+          </span>
+        </td>
+      </tr>
+      <tr className="page-gap-row page-gap-parity" aria-hidden="true" />
+    </>
   );
 }

@@ -3269,8 +3269,17 @@ summary::-webkit-details-marker {
   pointer-events: none;
 }
 /* Mientras se mide la hoja, los separadores no ocupan sitio. */
-.paginating .page-gap {
+.paginating .page-gap,
+.paginating .page-gap-row,
+.page-gap-parity {
   display: none;
+}
+/* Hoja nueva entre filas de una tabla: sin bordes ni fondo de celda. */
+.page-gap-row,
+.document-theme .document-body .page-gap-row > td {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
 }
 .page-gap-inline {
   text-indent: 0;
