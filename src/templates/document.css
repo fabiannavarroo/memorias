@@ -80,7 +80,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  color: var(--doc-accent);
+  color: var(--doc-cover, var(--doc-accent));
   font-family: var(--doc-heading-font);
   break-after: page;
   text-align: center;
@@ -126,7 +126,7 @@
 }
 .document-theme .project-cover-title h1 {
   font: 700 25pt/1.2 var(--doc-heading-font);
-  color: var(--doc-accent);
+  color: var(--doc-cover, var(--doc-accent));
   margin: 0 0 10pt;
   overflow-wrap: anywhere;
 }
@@ -180,7 +180,7 @@
 .document-theme .cover-moderna {
   align-items: flex-start;
   text-align: left;
-  border-left: 4mm solid var(--doc-accent);
+  border-left: 4mm solid var(--doc-cover, var(--doc-accent));
   padding: 14mm 0 8mm 12mm;
 }
 .document-theme .cover-moderna .cover-institution {
@@ -211,8 +211,7 @@
 .document-theme .document-body :is(h1, h2, h3) {
   margin-top: var(--doc-section-gap, 14pt);
 }
-.document-theme .document-body :is(h2, h3),
-.document-theme .cover-subtitle {
+.document-theme .document-body :is(h2, h3) {
   color: var(--doc-subtitle, var(--doc-accent));
 }
 .document-theme .document-body a {

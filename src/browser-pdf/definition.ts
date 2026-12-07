@@ -116,7 +116,10 @@ export function browserDefinition(
     );
   }
   /** Símbolos que la fuente del texto no tiene: se dibujan con la de KaTeX. */
-  function withSymbols(text: string, style: Style): { text: string; style: Style }[] {
+  function withSymbols(
+    text: string,
+    style: Style,
+  ): { text: string; style: Style }[] {
     const has = (name: string | null, cp: number) => {
       const f = name
         ? prepared.metrics.get(
@@ -125,19 +128,22 @@ export function browserDefinition(
         : font(style);
       // fontkit lo ofrece aunque sus tipos no lo declaren.
       return Boolean(
-        (f as unknown as { hasGlyphForCodePoint?: (cp: number) => boolean })
-          ?.hasGlyphForCodePoint?.(cp),
+        (
+          f as unknown as { hasGlyphForCodePoint?: (cp: number) => boolean }
+        )?.hasGlyphForCodePoint?.(cp),
       );
     };
-    return symbolRuns(text, has, SYMBOL_FONT, DOUBLE_STRUCK_FONT).map((run) => ({
-      text: run.text,
-      style: {
-        ...style,
-        ...(run.font ? { font: run.font } : {}),
-        ...(run.sup ? { sup: true } : {}),
-        ...(run.sub ? { sub: true } : {}),
-      },
-    }));
+    return symbolRuns(text, has, SYMBOL_FONT, DOUBLE_STRUCK_FONT).map(
+      (run) => ({
+        text: run.text,
+        style: {
+          ...style,
+          ...(run.font ? { font: run.font } : {}),
+          ...(run.sup ? { sup: true } : {}),
+          ...(run.sub ? { sub: true } : {}),
+        },
+      }),
+    );
   }
   function parts(nodes: RichNode[], style: Style): Part[] {
     return nodes.flatMap<Part>((n) => {
@@ -417,7 +423,10 @@ export function browserDefinition(
         body = { image: data.image.dataUrl, fit: [figureWidth, remaining] };
       } else {
         const canvas = chartCanvas(data);
-        if ((figureWidth * canvas.height) / canvas.width + capHeight > height - 24)
+        if (
+          (figureWidth * canvas.height) / canvas.width + capHeight >
+          height - 24
+        )
           throw Error(
             "La gráfica y su pie no caben en una página. Reduce el pie o modifica los márgenes.",
           );
@@ -552,7 +561,10 @@ export function browserDefinition(
   function block(n: RichNode, available: number, gapAfter = true): Content {
     const content = blockContent(n, available, gapAfter),
       id = n.attrs?.id;
-    return id && content && typeof content === "object" && !Array.isArray(content)
+    return id &&
+      content &&
+      typeof content === "object" &&
+      !Array.isArray(content)
       ? ({ stack: [content], style: `mem-layout-${id}` } as Content)
       : content;
   }
@@ -636,11 +648,18 @@ export function browserDefinition(
   const flatText = (nodes: RichNode[]) =>
     nodes
       .map((n) =>
-        n.type === "text" ? (n.text ?? "") : n.type === "hardBreak" ? "\n" : "M",
+        n.type === "text"
+          ? (n.text ?? "")
+          : n.type === "hardBreak"
+            ? "\n"
+            : "M",
       )
       .join("");
   /** Parte un contenido en línea en el carácter `at`. */
-  function splitInline(nodes: RichNode[], at: number): [RichNode[], RichNode[]] {
+  function splitInline(
+    nodes: RichNode[],
+    at: number,
+  ): [RichNode[], RichNode[]] {
     const head: RichNode[] = [],
       tail: RichNode[] = [];
     let pos = 0;
@@ -693,7 +712,11 @@ export function browserDefinition(
     const prefix = refs.byId.get(id)?.prefix ?? "";
     const label = [prefix, data.caption].filter(Boolean).join(" ");
     const cap = label
-      ? textHeight(label, { font: captionFont, fontSize: 10, italics: true }, figureWidth) + 16
+      ? textHeight(
+          label,
+          { font: captionFont, fontSize: 10, italics: true },
+          figureWidth,
+        ) + 16
       : 0;
     let body: number;
     if (data.kind === "image") {
@@ -723,7 +746,12 @@ export function browserDefinition(
         i++;
         continue;
       }
-      const run: { node: RichNode; data: FigureData; side: "left" | "right"; width: number }[] = [];
+      const run: {
+        node: RichNode;
+        data: FigureData;
+        side: "left" | "right";
+        width: number;
+      }[] = [];
       while (i < nodes.length && floats.has(i)) {
         const f = floats.get(i)!;
         run.push({
@@ -746,7 +774,9 @@ export function browserDefinition(
         }) as Column;
       const used = run.reduce((sum, f) => sum + f.width, 0);
       const tall = Math.max(
-        ...run.map((f) => figureHeight(f.data, String(f.node.attrs!.id), f.width - GAP)),
+        ...run.map((f) =>
+          figureHeight(f.data, String(f.node.attrs!.id), f.width - GAP),
+        ),
       );
       const beside: Content[] = [];
       let rest: RichNode | null = null;
@@ -766,7 +796,12 @@ export function browserDefinition(
             i++;
             continue;
           }
-          const cut = cutAfterLines(text, style, textWidth, Math.floor(remaining / lineHeight));
+          const cut = cutAfterLines(
+            text,
+            style,
+            textWidth,
+            Math.floor(remaining / lineHeight),
+          );
           if (cut > 0 && cut < text.length) {
             const [head, tail] = splitInline(n.content ?? [], cut);
             beside.push(block({ ...n, content: head }, textWidth, false));
@@ -796,100 +831,119 @@ export function browserDefinition(
     modern = project.presentation.coverId === "moderna";
   const gap = (n: number) => Math.round(n * coverFit),
     logoFit = ((cover.logoSize ?? 100) / 100) * (0.4 + 0.6 * coverFit);
+  // La portada copia la del editor (document.css): mismo color, tipografía,
+  // tamaños y línea, para que se exporte tal como se ve.
+  const ink = s.coverColor,
+    align = center ? "center" : "left",
+    plain = !center && !modern;
+  const line = (
+    text: string,
+    fontSize: number,
+    lineHeight: number,
+    margin: [number, number, number, number],
+    extra: Record<string, unknown> = {},
+  ): Content =>
+    ({
+      text,
+      font: headingFont,
+      fontSize,
+      lineHeight,
+      color: ink,
+      alignment: align,
+      margin,
+      ...extra,
+    }) as Content;
   const coverRows: Content[] = [];
   if (cover.logo)
     coverRows.push({
       image: cover.logo.dataUrl,
-      fit: [90 * logoFit, 60 * logoFit],
-      alignment: center ? "center" : "left",
-      margin: [0, 0, 0, gap(15)],
+      fit: [mm(45) * logoFit, mm(30) * logoFit],
+      alignment: align,
+      margin: [0, 0, 0, gap(mm(6))],
     });
-  const top = [cover.institution, cover.school, cover.degree, cover.subject]
+  if (cover.institution)
+    coverRows.push(
+      line(cover.institution, center ? 17 : 14, 1.25, [0, 0, 0, 8]),
+    );
+  const school = [cover.school, cover.degree, cover.subject]
     .filter(Boolean)
     .join("\n");
-  if (top)
-    coverRows.push({
-      text: top,
-      font: bodyFont,
-      fontSize: 12,
-      color: s.textColor,
-      alignment: center ? "center" : "left",
-      lineHeight: 1.3,
-      margin: [0, 0, 0, gap(35)],
-    });
+  if (school) coverRows.push(line(school, 11, 1.4, [0, 0, 0, 0]));
   // Marca invisible de inicio de portada: conserva el espacio sobre el título.
   coverRows.push({
     text: "\u200B",
     fontSize: 0.01,
-    margin: [0, gap(center ? 70 : 15), 0, gap(22)],
+    margin: [0, gap(mm(center ? 24 : plain ? 38 : 28)), 0, 0],
     id: "mem-cover-start",
   });
-  coverRows.push({
-    text: project.title,
-    font: headingFont,
-    bold: true,
-    fontSize: modern ? 29 : 26,
-    color: s.titleColor,
-    alignment: center ? "center" : "left",
-    lineHeight: 1.15,
-    margin: [0, 0, 0, 16],
-  });
+  coverRows.push(
+    line(project.title, modern ? 29 : 25, 1.2, [0, 0, 0, 10], { bold: true }),
+  );
   if (cover.subtitle)
-    coverRows.push({
-      text: cover.subtitle,
-      font: bodyFont,
-      fontSize: 14,
-      alignment: center ? "center" : "left",
-      margin: [0, 0, 0, 12],
-    });
-  if (!center)
-    coverRows.push({
-      canvas: [
-        {
-          type: "line",
-          x1: 0,
-          y1: 0,
-          x2: modern ? width : 80,
-          y2: 0,
-          lineWidth: modern ? 3 : 1,
-          lineColor: s.ruleColor,
-        },
-      ],
-      margin: [0, 6, 0, 25],
-    });
+    coverRows.push(line(cover.subtitle, 14, 1.35, [0, 0, 0, 0]));
+  // Línea decorativa: centrada en la clásica, corta y gruesa en las otras.
+  const rule = mm(center ? 85 : plain ? 28 : 35);
+  coverRows.push({
+    canvas: [
+      {
+        type: "line",
+        x1: 0,
+        y1: 0,
+        x2: rule,
+        y2: 0,
+        lineWidth: center ? 0.6 : 2,
+        lineColor: s.ruleColor,
+      },
+    ],
+    margin: [center ? Math.max(0, (width - rule) / 2) : 0, 12, 0, 0],
+  });
   const authors = coverAuthors(cover.author);
-  const people = [
-    ...authors,
+  const details = [
     cover.tutor ? `Profesor o tutor: ${cover.tutor}` : "",
     cover.studentId ? `Identificador de estudiante: ${cover.studentId}` : "",
     cover.group ? `Grupo: ${cover.group}` : "",
     cover.academicYear ? `Curso académico: ${cover.academicYear}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
-  if (people)
+  ].filter(Boolean);
+  if (authors.length || details.length)
     coverRows.push({
-      text: people,
-      font: bodyFont,
-      fontSize: 12,
-      alignment: center ? "center" : "left",
-      lineHeight: 1.4,
-      margin: [0, gap(center ? 70 : 20), 0, gap(20)],
+      stack: [
+        ...(authors.length
+          ? [line(authors.join("\n"), 13, 1.45, [0, 0, 0, 0])]
+          : []),
+        ...details.map((d) => line(d, 10, 1.4, [0, 6, 0, 0])),
+      ],
+      margin: [0, gap(mm(18)), 0, 0],
     });
-  coverRows.push({
-    text: cover.date || "\u200B",
-    id: "mem-cover-end",
-    font: bodyFont,
-    fontSize: 11,
-    color: s.textColor,
-    alignment: center ? "center" : "left",
-    margin: [0, gap(20), 0, 0],
-  });
+  coverRows.push(
+    line(cover.date || "\u200B", 11, 1.2, [0, gap(mm(10)), 0, 0], {
+      id: "mem-cover-end",
+    }),
+  );
+  // La moderna lleva una franja del color de la portada a la izquierda.
+  if (modern)
+    coverRows.unshift({
+      canvas: [
+        {
+          type: "rect",
+          x: 0,
+          y: 0,
+          w: mm(4),
+          h: Math.min(height, mm(245)),
+          color: ink,
+        },
+      ],
+      absolutePosition: { x: mm(s.marginLeftMm), y: mm(s.marginTopMm) },
+    });
   const contents: Content[] = [
     {
       stack: coverRows,
       pageBreak: "after",
-      margin: [modern ? 12 : 0, 20, 0, 0],
+      margin: [
+        modern ? mm(16) : 0,
+        gap(mm(modern ? 14 : center ? 20 : 10)),
+        0,
+        0,
+      ],
     },
   ];
   if (project.scholarly.toc) {

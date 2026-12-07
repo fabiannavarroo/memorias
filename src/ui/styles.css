@@ -2871,8 +2871,17 @@ summary::-webkit-details-marker {
 .cover-line:has(> span) {
   display: flex;
   align-items: baseline;
-  justify-content: inherit;
+  justify-content: flex-start;
   gap: 4px;
+}
+/* «Grupo: 14» va junto, como en el PDF: el campo ocupa lo que su texto. */
+.cover-clasica .cover-line:has(> span) {
+  justify-content: center;
+}
+.cover-line:has(> span) > .cover-field {
+  width: auto;
+  min-width: 2ch;
+  flex: 0 1 auto;
 }
 .cover-field {
   font: inherit;

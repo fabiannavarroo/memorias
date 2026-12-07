@@ -223,6 +223,7 @@ export default function StylePanel({
               aria-label={`Paleta ${p.name}`}
               onClick={() =>
                 patch({
+                  coverColor: p.ink,
                   titleColor: p.ink,
                   subtitleColor: p.ink,
                   headerColor: p.ink,

@@ -2,6 +2,7 @@ import { getTemplate, type Presentation, type TemplateId } from "./catalog.js";
 
 export const FONTS = ["Libertinus Serif", "Source Sans 3"] as const;
 export const COLOR_LABELS = {
+  coverColor: "Portada",
   titleColor: "Títulos principales",
   subtitleColor: "Subtítulos",
   textColor: "Texto normal",
@@ -72,6 +73,7 @@ export function presetStyle(id: TemplateId): DocumentStyle {
     minimal = id === "tecnica-minimalista",
     modern = id === "academica-moderna";
   return {
+    coverColor: t.accent,
     titleColor: t.accent,
     subtitleColor: t.accent,
     textColor: "#111111",
@@ -156,16 +158,18 @@ export function validateStyle(input: unknown): Partial<DocumentStyle> {
   return out as Partial<DocumentStyle>;
 }
 export function resolveStyle(presentation: Presentation): DocumentStyle {
-  return {
-    ...presetStyle(presentation.templateId),
-    ...validateStyle(presentation.style ?? {}),
-  };
+  const chosen = validateStyle(presentation.style ?? {});
+  const style = { ...presetStyle(presentation.templateId), ...chosen };
+  // Sin color de portada propio, la portada sigue el de los títulos, como antes.
+  if (!chosen.coverColor) style.coverColor = style.titleColor;
+  return style;
 }
 /** Only validated primitives and local font names enter CSS, shared by screen and PDF. */
 export function styleVariables(p: Presentation): Record<string, string> {
   const s = resolveStyle(p);
   return {
     "--doc-accent": s.titleColor,
+    "--doc-cover": s.coverColor,
     "--doc-subtitle": s.subtitleColor,
     "--doc-text": s.textColor,
     "--doc-header": s.headerColor,

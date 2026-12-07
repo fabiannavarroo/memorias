@@ -169,3 +169,12 @@ test("El PDF escapa cabeceras y aplica configuración de página, número y toke
   assert.ok(html.includes("counter-reset:none; counter-increment:page 6"));
   assert.ok(html.includes('--doc-body-font:"Source Sans 3"'));
 });
+
+test("La portada sigue el color de los títulos salvo que se elija uno propio", () => {
+  const p = createProject("Prueba de color de portada");
+  p.presentation.style = { titleColor: "#74283e" };
+  assert.equal(resolveStyle(p.presentation).coverColor, "#74283e");
+  p.presentation.style = { titleColor: "#74283e", coverColor: "#286155" };
+  assert.equal(resolveStyle(p.presentation).coverColor, "#286155");
+  assert.equal(styleVariables(p.presentation)["--doc-cover"], "#286155");
+});
