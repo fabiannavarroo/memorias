@@ -23,6 +23,7 @@ import { BibliographyBlock, CoverSheet, TocBlock } from "./SheetBlocks.js";
 import { upsertReference } from "./EntryForm.js";
 import { Icon } from "./Icons.js";
 import { Modal } from "./Modal.js";
+import HistoryDialog from "./HistoryDialog.js";
 import { requestPdf } from "./pdf-client.js";
 import { isStaticSite } from "./deployment.js";
 import { createLayoutClient } from "../browser-pdf/layout-client.js";
@@ -50,6 +51,25 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
     () => session.current,
   );
   const save = useSyncExternalStore(session.subscribe, () => session.state);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  // Al restaurar una versión, el editor se vuelve a montar con su contenido.
+  const [seed, setSeed] = useState({ key: 0, content: initial.content });
+  async function restoreVersion(key: number) {
+    await session.flush();
+    const version = await repository.version(key);
+    await repository.snapshot(session.current, "restore");
+    const restored: Project = {
+      ...version.project,
+      id: session.current.id,
+      createdAt: session.current.createdAt,
+      revision: session.current.revision,
+      deletedAt: null,
+    };
+    session.update(restored);
+    await session.flush();
+    setSeed((s) => ({ key: s.key + 1, content: restored.content }));
+    setHistoryOpen(false);
+  }
   const [outline, setOutline] = useState<OutlineItem[]>([]);
   const [contentPages, setContentPages] = useState(1);
   const [pageMap, setPageMap] = useState<PageMap | null>(null);
@@ -259,6 +279,15 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
             <span>Ajustes</span>
           </button>
           <button
+            className="button secondary history-button"
+            aria-label="Historial de versiones"
+            title="Volver a una versión anterior"
+            onClick={() => setHistoryOpen(true)}
+          >
+            <Icon name="restore" />
+            <span>Historial</span>
+          </button>
+          <button
             className="button secondary copy-button"
             aria-label="Guardar copia"
             onClick={() => downloadBackup(session.current)}
@@ -401,7 +430,8 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
         </aside>
         <main className="editor-main" aria-label="Editor académico">
           <TextEditor
-            content={initial.content}
+            key={seed.key}
+            content={seed.content}
             projectId={project.id}
             preparePaste={(content, references) => {
               const next = validateProject({
@@ -583,6 +613,13 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
           </div>
         ) : null}
       </div>
+      {historyOpen ? (
+        <HistoryDialog
+          projectId={project.id}
+          onRestore={restoreVersion}
+          onClose={() => setHistoryOpen(false)}
+        />
+      ) : null}
       {pdfBusy ? (
         <Modal
           title="Preparando tu documento"

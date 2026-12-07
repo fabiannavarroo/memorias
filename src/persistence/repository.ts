@@ -1,6 +1,13 @@
 import type { SavedStyle } from "./styles.js";
 import { Dexie, type EntityTable } from "dexie";
 import { validateProject, type Project } from "../domain/project.js";
+import {
+  countWords,
+  shouldSnapshot,
+  VERSION_INTERVAL_MINUTES,
+  versionsToPrune,
+  type ProjectVersion,
+} from "./versions.js";
 export class ConflictError extends Error {
   constructor() {
     super(
@@ -15,6 +22,7 @@ export class ProjectDatabase extends Dexie {
     "id"
   >;
   customStyles!: EntityTable<SavedStyle, "id">;
+  versions!: EntityTable<ProjectVersion, "key">;
   constructor(name = "memorias-local") {
     super(name);
     this.version(1).stores({ documents: "id, updatedAt, title, deletedAt" });
@@ -27,6 +35,12 @@ export class ProjectDatabase extends Dexie {
       legacyBackups: "id",
       customStyles: "id, name, updatedAt",
     });
+    this.version(4).stores({
+      documents: "id, updatedAt, title, deletedAt",
+      legacyBackups: "id",
+      customStyles: "id, name, updatedAt",
+      versions: "++key, projectId, savedAt",
+    });
   }
 }
 export interface ProjectRepository {
@@ -36,6 +50,8 @@ export interface ProjectRepository {
   save(project: Project, expectedRevision: number): Promise<Project>;
 }
 export class LocalRepository implements ProjectRepository {
+  /** Última comprobación del historial por documento, para no leerlo en cada guardado. */
+  private checked = new Map<string, number>();
   constructor(public readonly db = new ProjectDatabase()) {}
   async list(): Promise<Project[]> {
     return (await this.db.documents.toArray()).map(validateProject);
@@ -55,6 +71,7 @@ export class LocalRepository implements ProjectRepository {
   }
   async save(project: Project, expectedRevision: number): Promise<Project> {
     const validated = validateProject(project);
+    let previous: Project | null = null;
     return this.db.transaction(
       "rw",
       [this.db.documents, this.db.legacyBackups],
@@ -62,6 +79,7 @@ export class LocalRepository implements ProjectRepository {
         const current = await this.db.documents.get(project.id);
         if (!current || current.revision !== expectedRevision)
           throw new ConflictError();
+        previous = current;
         const backupId =
           Number(current.schemaVersion) === 2
             ? current.id
@@ -79,7 +97,54 @@ export class LocalRepository implements ProjectRepository {
         await this.db.documents.put(next);
         return next;
       },
-    );
+    ).then((next) => {
+      // Se guarda el estado anterior al cambio: si el cambio fue un borrado
+      // accidental, la copia conserva lo borrado. Nunca impide el guardado.
+      if (previous) void this.snapshot(previous).catch(() => {});
+      return next;
+    });
+  }
+  /** Copias del historial de un documento, de la más reciente a la más antigua. */
+  async versions(projectId: string): Promise<ProjectVersion[]> {
+    const list = await this.db.versions
+      .where("projectId")
+      .equals(projectId)
+      .toArray();
+    return list.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  }
+  /** Guarda una copia si ha pasado el intervalo y hay cambios (o si se fuerza). */
+  async snapshot(
+    project: Project,
+    reason: ProjectVersion["reason"] = "auto",
+  ): Promise<boolean> {
+    const now = Date.now();
+    if (
+      reason === "auto" &&
+      now - (this.checked.get(project.id) ?? 0) < VERSION_INTERVAL_MINUTES * 60_000
+    )
+      return false;
+    this.checked.set(project.id, now);
+    const list = await this.versions(project.id);
+    if (reason === "auto" && !shouldSnapshot(list[0], project, now))
+      return false;
+    const version: ProjectVersion = {
+      projectId: project.id,
+      savedAt: new Date().toISOString(),
+      reason,
+      title: project.title,
+      words: countWords(project),
+      project,
+    };
+    const key = (await this.db.versions.add(version)) as number;
+    const prune = versionsToPrune([{ ...version, key }, ...list]);
+    if (prune.length) await this.db.versions.bulkDelete(prune);
+    return true;
+  }
+  /** Una copia concreta, validada antes de usarla. */
+  async version(key: number): Promise<ProjectVersion> {
+    const version = await this.db.versions.get(key);
+    if (!version) throw new Error("Esa copia ya no está en el historial.");
+    return { ...version, project: validateProject(version.project) };
   }
 }
 export const repository = new LocalRepository();

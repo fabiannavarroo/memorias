@@ -321,3 +321,38 @@ test("Un salto de línea dentro de texto con formato se guarda y los fallos dice
     /enlace/,
   );
 });
+test("El historial guarda copias periódicas del estado anterior y poda las antiguas", async () => {
+  const { LocalRepository, ProjectDatabase } = await import(
+    "../src/persistence/repository.js"
+  );
+  const { versionsToPrune, shouldSnapshot } = await import(
+    "../src/persistence/versions.js"
+  );
+  const repo = new LocalRepository(new ProjectDatabase(`historial-${Math.random()}`));
+  const p = await repo.create(createProject("Historial ficticio"));
+  const edited = await repo.save({ ...p, title: "Título cambiado" }, p.revision);
+  await new Promise((r) => setTimeout(r, 20));
+  let versions = await repo.versions(p.id);
+  assert.equal(versions.length, 1);
+  assert.equal(versions[0]!.project.title, "Historial ficticio");
+  // Dentro del intervalo no se hacen más copias automáticas.
+  await repo.save({ ...edited, title: "Otro título" }, edited.revision);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal((await repo.versions(p.id)).length, 1);
+  assert.equal(await repo.snapshot(edited, "restore"), true);
+  versions = await repo.versions(p.id);
+  assert.equal(versions.length, 2);
+  assert.equal((await repo.version(versions[0]!.key!)).project.title, "Título cambiado");
+  assert.equal(shouldSnapshot(versions[0], edited, Date.now() + 3_600_000), false);
+  const now = Date.parse("2026-12-07T12:00:00Z");
+  const many = Array.from({ length: 60 }, (_, i) => ({
+    ...versions[0]!,
+    key: i + 1,
+    savedAt: new Date(now - i * 3 * 3_600_000).toISOString(),
+  }));
+  const pruned = versionsToPrune(many, now);
+  const kept = many.filter((v) => !pruned.includes(v.key));
+  assert.ok(kept.length <= 40);
+  assert.deepEqual(kept.slice(0, 12).map((v) => v.key), many.slice(0, 12).map((v) => v.key));
+  assert.equal(new Set(kept.slice(12).map((v) => v.savedAt.slice(0, 10))).size, kept.length - 12);
+});

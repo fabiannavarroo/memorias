@@ -1279,7 +1279,8 @@ summary::-webkit-details-marker {
   .document-heading {
     padding-left: 16px;
   }
-  .workspace-actions .copy-button span {
+  .workspace-actions .copy-button span,
+  .workspace-actions .history-button span {
     display: none;
   }
   .academic-editor {
@@ -3546,4 +3547,42 @@ summary::-webkit-details-marker {
   padding: 8px 10px;
   background: var(--desk);
   border-radius: 6px;
+}
+
+/* Historial de versiones */
+.history-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  max-height: 55vh;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+.history-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.history-list li + li {
+  border-top: 1px solid var(--rule);
+}
+.history-list li div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.history-list strong::first-letter {
+  text-transform: uppercase;
+}
+.history-list small {
+  color: var(--ink-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-empty {
+  color: var(--ink-secondary);
 }

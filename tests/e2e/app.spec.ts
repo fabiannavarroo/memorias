@@ -698,3 +698,29 @@ test("Un salto de línea dentro de texto en negrita se guarda sin avisos", async
   await page.reload();
   await expect(editor).toContainText("Segunda línea");
 });
+test("El historial permite volver a una versión anterior sin perder la actual", async ({
+  page,
+}) => {
+  await create(page, "Historial ficticio");
+  const editor = page.getByRole("textbox", { name: "Contenido del documento" });
+  await editor.click();
+  await page.keyboard.type("Texto que se borrará sin querer");
+  await saved(page);
+  await page.getByRole("button", { name: "Historial de versiones" }).click();
+  const list = page.getByRole("list", { name: "Versiones guardadas" });
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await list.getByRole("button", { name: /^Restaurar la versión/ }).click();
+  await expect(editor).not.toContainText("Texto que se borrará");
+  await saved(page);
+  await page.getByRole("button", { name: "Historial de versiones" }).click();
+  await expect(list.getByText("antes de restaurar")).toBeVisible();
+  await page.screenshot({ path: "tmp/revision/historial.png" });
+  await list
+    .getByRole("listitem")
+    .filter({ hasText: "antes de restaurar" })
+    .getByRole("button")
+    .click();
+  await expect(editor).toContainText("Texto que se borrará sin querer");
+  await page.reload();
+  await expect(editor).toContainText("Texto que se borrará sin querer");
+});
