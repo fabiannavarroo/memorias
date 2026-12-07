@@ -3265,6 +3265,7 @@ summary::-webkit-details-marker {
 .page-gap,
 .page-gap > span {
   display: block;
+  clear: both;
   user-select: none;
   pointer-events: none;
 }

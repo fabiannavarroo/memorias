@@ -296,19 +296,85 @@ function compute(
     forced = false,
     first = true,
     used = top,
-    pdfPage: number | null = null;
+    pdfPage: number | null = null,
+    // Parte inferior (natural) de las figuras con texto al lado ya colocadas.
+    floatBottom = -Infinity;
   const breakAt = (
     pos: number,
     at: number,
     inline: boolean,
     extra: Partial<Gap> = {},
+    next: Element | null = null,
   ) => {
-    const fill = Math.max(0, pageEnd - at);
-    gaps.push({ pos, fill, page: number, last: false, inline, ...extra });
-    const added = fill + bottom + SPACE + top;
+    // El separador no pasa por detrás de una figura que flota: se coloca
+    // debajo de ella (clear) y lo que sigue baja lo mismo.
+    const clearance = Math.max(0, floatBottom + shift - at);
+    // Con el separador en medio, los márgenes de los dos bloques ya no se
+    // solapan: el separador empieza tras el margen del anterior y el bloque
+    // siguiente conserva el suyo en la hoja nueva.
+    const { before, after } = margins(next);
+    const lifted = Math.max(before, after) - before;
+    // Lo que se sale un poco ocupa el margen inferior y la hoja sigue siendo A4.
+    const room = Math.max(-bottom - lifted, pageEnd - at - clearance);
+    gaps.push({
+      pos,
+      fill: room + lifted,
+      page: number,
+      last: false,
+      inline,
+      ...extra,
+    });
+    const added = clearance + room + bottom + SPACE + top + after;
     shift += added;
     number += 1;
-    pageEnd = at + added + content;
+    pageEnd = at + added - after + content;
+    floatBottom = -Infinity;
+  };
+  const floating = (el: unknown) =>
+    el instanceof HTMLElement && el.hasAttribute("data-wrap");
+  /**
+   * Margen de un lado de un bloque, contando el de su primer (o último) hijo
+   * cuando atraviesa al padre: un bloque sin relleno ni borde lo comparte.
+   */
+  const edge = (el: Element, side: "Top" | "Bottom") => {
+    let margin = 0;
+    for (let node: Element | null = el; node;) {
+      const css = getComputedStyle(node);
+      // Un hijo oculto, posicionado o flotante no comparte su margen.
+      if (
+        node !== el &&
+        (css.display === "none" ||
+          css.position === "absolute" ||
+          css.position === "fixed" ||
+          css.float !== "none")
+      )
+        break;
+      margin = Math.max(margin, parseFloat(css[`margin${side}`]) || 0);
+      if (
+        (parseFloat(css[`padding${side}`]) || 0) > 0 ||
+        (parseFloat(css[`border${side}Width`]) || 0) > 0 ||
+        css.display !== "block"
+      )
+        break;
+      node = side === "Top" ? node.firstElementChild : node.lastElementChild;
+    }
+    return margin;
+  };
+  /** Margen inferior del bloque anterior y superior del siguiente. */
+  const margins = (next: Element | null) => {
+    if (!next) return { before: 0, after: 0 };
+    let prev = next.previousElementSibling;
+    // Los separadores (ocultos al medir) y los bloques vacíos no cuentan.
+    while (
+      prev &&
+      (prev.classList.contains("page-gap") ||
+        (prev instanceof HTMLElement && prev.offsetHeight === 0))
+    )
+      prev = prev.previousElementSibling;
+    return {
+      before: prev && !floating(prev) ? edge(prev, "Bottom") : 0,
+      after: edge(next, "Top"),
+    };
   };
   const nodes: { node: import("@tiptap/pm/model").Node; offset: number }[] = [];
   view.state.doc.forEach((node, offset) => nodes.push({ node, offset }));
@@ -344,11 +410,41 @@ function compute(
     const lineHeight =
       parseFloat(getComputedStyle(el).lineHeight) ||
       parseFloat(getComputedStyle(el).fontSize) * 1.4;
+    // Las figuras de una misma fila van juntas: decide la primera con la
+    // altura de la más alta y entre ellas no se corta.
+    const float = floating(el);
+    const previous = index > 0 ? view.nodeDOM(nodes[index - 1]!.offset) : null;
+    const inRow =
+      float &&
+      floating(previous) &&
+      Math.abs(
+        (previous as HTMLElement).getBoundingClientRect().top - rect.top,
+      ) < 2;
+    let extent = height;
+    for (const next of float ? nodes.slice(index + 1) : []) {
+      const nextEl = view.nodeDOM(next.offset);
+      if (!floating(nextEl)) break;
+      const box = (nextEl as HTMLElement).getBoundingClientRect();
+      if (Math.abs(box.top - rect.top) >= 2) break;
+      extent = Math.max(extent, box.height);
+    }
     // ¿Empieza este bloque en una hoja nueva?
     let newPage = forced;
-    if (info && pdfPage !== null) newPage ||= info.page > pdfPage;
-    else if (!map || pdfPage === null) {
-      const overflow = start + height > pageEnd;
+    if (map && pdfPage !== null) {
+      if (info) newPage ||= info.page > pdfPage;
+      // Salvaguarda: si aquí ocupa más que en el PDF y se sale de la hoja
+      // (más allá del margen inferior), pasa a la siguiente.
+      const head = cuts.length
+        ? cuts[0]!.top - naturalTop
+        : SPLITTABLE.has(node.type.name)
+          ? Math.min(height, lineHeight * MIN_LINES)
+          : extent;
+      if (!newPage && head <= content && start + head > pageEnd + bottom) {
+        newPage = true;
+        pdfPage += 1;
+      }
+    } else {
+      const overflow = start + extent > pageEnd;
       const next = nodes[index + 1];
       const nextEl = next ? view.nodeDOM(next.offset) : null;
       // Un título no se queda solo al final de la hoja.
@@ -364,27 +460,33 @@ function compute(
         : SPLITTABLE.has(node.type.name) &&
           linesBefore >= MIN_LINES &&
           height / lineHeight >= MIN_LINES * 2;
-      newPage ||= (overflow && height <= content && !canSplit) || orphanTitle;
+      newPage ||= (overflow && extent <= content && !canSplit) || orphanTitle;
     }
+    if (inRow) newPage = false;
     // El propio salto de página nunca abre hoja: la abre lo que le sigue.
     if (node.type.name === "pageBreak") newPage = false;
     if (!first && newPage) {
-      breakAt(offset, start, false);
+      breakAt(offset, start, false, {}, el);
       start = naturalTop + shift;
     }
-    if (info) pdfPage = info.page;
+    if (info) pdfPage = Math.max(pdfPage ?? info.page, info.page);
     // Párrafos que siguen en la hoja siguiente: se parten entre líneas.
     if (SPLITTABLE.has(node.type.name)) {
       const total = Math.round(height / lineHeight);
       let segment = naturalTop,
-        splits = info ? info.pages - 1 : Infinity;
-      for (let guard = 0; guard < 60 && splits > 0; guard++) {
+        splits = info ? info.pages - 1 : 0;
+      for (let guard = 0; guard < 60; guard++) {
+        // Primero manda el PDF; después, si aquí ocupa más y se sale de la
+        // hoja (más allá del margen inferior), se parte por la medición.
+        const pdf = !!info && splits > 0;
+        if (!pdf && naturalTop + height + shift <= pageEnd + (map ? bottom : 0))
+          break;
         const left = Math.round((naturalTop + height - segment) / lineHeight);
         let fit = Math.floor((pageEnd - (segment + shift)) / lineHeight);
         // Con la maquetación del PDF se reparte en la misma proporción: lo que
         // queda al final de su hoja frente a lo que ocupa al principio de la
         // siguiente (hasta donde empieza el bloque que va detrás).
-        if (info && segment === naturalTop) {
+        if (pdf && segment === naturalTop) {
           const after = nextInfo(index);
           const head = 1 - info.ratio;
           const share =
@@ -396,18 +498,17 @@ function compute(
               ? Math.round(share * total)
               : Math.floor((head * content) / lineHeight);
         }
-        if (!info && left <= fit) break;
         // Sin maquetación del PDF: al menos dos líneas a cada lado, como Chromium.
         // Con ella se sigue al PDF aunque deje una línea suelta.
-        const least = info ? 1 : MIN_LINES;
+        const least = pdf ? 1 : MIN_LINES;
         fit = Math.min(fit, left - least);
         if (fit < least || total < least * 2) break;
         const line = lineStart(view, el, segment + fit * lineHeight, origin);
         if (!line || line.top <= segment + 1) break;
         breakAt(line.pos, line.top + shift, true);
         segment = line.top;
-        splits -= 1;
-        if (info && pdfPage !== null) pdfPage += 1;
+        if (pdf) splits -= 1;
+        if (pdfPage !== null) pdfPage += 1;
       }
     }
     // Listas, citas y tablas que siguen en la hoja siguiente: se parten entre
@@ -416,11 +517,14 @@ function compute(
     if (cuts.length) {
       let segment = naturalTop,
         next = 0,
-        splits = info ? info.pages - 1 : Infinity;
-      for (let guard = 0; guard < 400 && splits > 0; guard++) {
+        splits = info ? info.pages - 1 : 0;
+      for (let guard = 0; guard < 400; guard++) {
+        const pdf = !!info && splits > 0;
+        if (!pdf && naturalTop + height + shift <= pageEnd + (map ? bottom : 0))
+          break;
         // Altura natural donde termina la hoja actual.
         let limit = pageEnd - shift;
-        if (info && segment === naturalTop) {
+        if (pdf && segment === naturalTop) {
           const after = nextInfo(index);
           const head = 1 - info.ratio;
           const share =
@@ -430,14 +534,13 @@ function compute(
           limit =
             naturalTop + (share !== null ? share * height : head * content);
         }
-        if (!info && naturalTop + height <= limit + 1) break;
         while (next < cuts.length && cuts[next]!.top <= segment + 1) next += 1;
         if (next >= cuts.length) break;
         // El último corte que aún cabe; si ninguno cabe, el primero posible.
         let pick = next;
         // Si el PDF dice en qué hoja cae cada elemento, se corta donde él.
         const exact =
-          pdfPage === null
+          !pdf || pdfPage === null
             ? -1
             : cuts.findIndex(
                 (c, i) =>
@@ -448,20 +551,29 @@ function compute(
           while (pick + 1 < cuts.length && cuts[pick + 1]!.top <= limit + 1)
             pick += 1;
         const cut = cuts[pick]!;
-        breakAt(cut.pos, cut.top + shift, false, {
-          ...(cut.row === undefined ? {} : { row: cut.row }),
-          left: Math.round(cut.left),
-          right: Math.round(cut.right),
-        });
+        breakAt(
+          cut.pos,
+          cut.top + shift,
+          false,
+          {
+            ...(cut.row === undefined ? {} : { row: cut.row }),
+            left: Math.round(cut.left),
+            right: Math.round(cut.right),
+          },
+          cut.row === undefined
+            ? (view.nodeDOM(cut.pos) as Element | null)
+            : null,
+        );
         segment = cut.top;
         next = pick + 1;
-        splits -= 1;
-        if (info && pdfPage !== null) pdfPage += 1;
+        if (pdf) splits -= 1;
+        if (pdfPage !== null) pdfPage += 1;
       }
     }
     // Un bloque más alto que una hoja (imagen) continúa en las siguientes.
     else if (height > content && !SPLITTABLE.has(node.type.name))
       while (start + height > pageEnd) pageEnd += content;
+    if (float) floatBottom = Math.max(floatBottom, naturalTop + height);
     forced = node.type.name === "pageBreak";
     first = false;
     used = naturalTop + shift + height;
