@@ -914,26 +914,23 @@ export function browserDefinition(
       ],
       margin: [0, gap(mm(18)), 0, 0],
     });
+  // La fecha va al pie de la portada, como en el editor. En el flujo queda un
+  // hueco de su altura: si no cabe en la primera página, la portada no cabe.
   coverRows.push(
-    line(cover.date || "\u200B", 11, 1.2, [0, gap(mm(10)), 0, 0], {
-      id: "mem-cover-end",
-    }),
+    line("\u200B", 11, 1.2, [0, gap(mm(10)), 0, 0], { id: "mem-cover-end" }),
   );
-  // La moderna lleva una franja del color de la portada a la izquierda.
-  if (modern)
-    coverRows.unshift({
-      canvas: [
-        {
-          type: "rect",
-          x: 0,
-          y: 0,
-          w: mm(4),
-          h: Math.min(height, mm(245)),
-          color: ink,
-        },
-      ],
-      absolutePosition: { x: mm(s.marginLeftMm), y: mm(s.marginTopMm) },
-    });
+  if (cover.date) {
+    const coverHeight = Math.min(mm(245), height - mm(2)),
+      inset = modern ? mm(16) : 0;
+    coverRows.push({
+      ...(line(cover.date, 11, 1.2, [0, 0, 0, 0]) as object),
+      absolutePosition: {
+        x: mm(s.marginLeftMm) + inset,
+        y: mm(s.marginTopMm) + coverHeight - mm(modern ? 8 : 6) - 14,
+      },
+      width: width - inset,
+    } as Content);
+  }
   const contents: Content[] = [
     {
       stack: coverRows,
@@ -1171,15 +1168,16 @@ export function browserDefinition(
         stack: [
           ...(p === 1 && modern
             ? [
+                // Franja de la portada moderna, como el borde del editor.
                 {
                   canvas: [
                     {
                       type: "rect",
-                      x: mm(s.marginLeftMm) - 12,
-                      y: mm(s.marginTopMm) + 20,
-                      w: 4,
-                      h: height - 40,
-                      color: s.ruleColor,
+                      x: mm(s.marginLeftMm),
+                      y: mm(s.marginTopMm),
+                      w: mm(4),
+                      h: Math.min(mm(245), height - mm(2)),
+                      color: s.coverColor,
                     },
                   ],
                 },

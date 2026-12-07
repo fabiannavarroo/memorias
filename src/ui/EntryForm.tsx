@@ -98,7 +98,11 @@ export default function EntryForm({
             type="text"
             maxLength={max}
             value={entry[key]}
-            onChange={(e) => setEntry({ ...entry, [key]: e.target.value })}
+            onChange={(e) => {
+              // Sobre la ficha más reciente: dos cambios seguidos no se pisan.
+              const value = e.target.value;
+              setEntry((current) => ({ ...current, [key]: value }));
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
