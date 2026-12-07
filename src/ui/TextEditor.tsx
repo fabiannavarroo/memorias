@@ -683,6 +683,8 @@ export default function TextEditor({
       italic: e?.isActive("italic") ?? false,
       underline: e?.isActive("underline") ?? false,
       strike: e?.isActive("strike") ?? false,
+      selectionEmpty: e?.state.selection.empty ?? true,
+      inlineCode: e?.isActive("code") ?? false,
       color: (e?.getAttributes("textStyle").color as string | undefined) ?? "",
       background:
         (e?.getAttributes("textStyle").backgroundColor as string | undefined) ??
@@ -1095,16 +1097,21 @@ export default function TextEditor({
           </span>
           <button
             className="tool"
-            title="Quitar color, resaltado y tamaño"
-            aria-label="Quitar color, resaltado y tamaño"
-            disabled={!state.color && !state.background && !state.fontSize}
+            title="Quitar formato (negrita, cursiva, código, color…)"
+            aria-label="Quitar formato"
+            disabled={state.selectionEmpty}
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() =>
+              // Conserva los enlaces: no son formato, sino contenido.
               editor
                 .chain()
                 .focus()
-                .unsetColor()
-                .unsetBackgroundColor()
-                .unsetFontSize()
+                .unsetMark("bold")
+                .unsetMark("italic")
+                .unsetMark("underline")
+                .unsetMark("strike")
+                .unsetMark("code")
+                .unsetMark("textStyle")
                 .run()
             }
           >
@@ -1121,6 +1128,16 @@ export default function TextEditor({
             onClick={() => editor.chain().focus().toggleStrike().run()}
           >
             <Icon name="strike" />
+          </button>
+          <button
+            className="tool"
+            title="Código en línea (⌘E)"
+            aria-label="Código en línea"
+            aria-pressed={state.inlineCode}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => editor.chain().focus().toggleCode().run()}
+          >
+            <Icon name="inlineCode" />
           </button>
           <button
             className="tool"
