@@ -661,7 +661,8 @@ test("El PDF rechaza una portada desbordada en lugar de entregar texto recortado
     ...project.cover,
     institution: "Institución ".repeat(15).trim(),
     school: "Facultad ".repeat(19).trim(),
-    author: "Autor ".repeat(29).trim(),
+    // Ni estrechando huecos y logotipo caben sesenta autores.
+    author: Array.from({ length: 60 }, (_, i) => `Autor ${i + 1}`).join("\n"),
     tutor: "Tutor ".repeat(29).trim(),
     subtitle: "Subtítulo ".repeat(23).trim(),
     date: "Fecha ".repeat(13).trim(),
@@ -682,6 +683,31 @@ test("El PDF rechaza una portada desbordada en lugar de entregar texto recortado
   expect(await response.json()).toMatchObject({
     error: expect.stringContaining("portada que no cabe"),
   });
+});
+test("Una portada con muchos autores se ajusta para caber en vez de rechazarse", async ({
+  request,
+}) => {
+  const project = createProject("Memoria con un grupo de trabajo numeroso");
+  project.cover = {
+    ...project.cover,
+    institution: "Institución de demostración",
+    school: "Facultad de demostración",
+    degree: "Titulación de demostración",
+    subject: "Asignatura de demostración",
+    subtitle: "Subtítulo de demostración",
+    tutor: "Tutoría de demostración",
+    date: "Fecha de demostración",
+    author: Array.from({ length: 20 }, (_, i) => `Persona ${i + 1}`).join("\n"),
+  };
+  const { token } = (await (await request.get("/api/session")).json()) as {
+    token: string;
+  };
+  const response = await request.post("/api/pdf", {
+    headers: { Origin: base, "X-Memorias-Token": token },
+    data: project,
+  });
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("application/pdf");
 });
 test("Un salto de línea dentro de texto en negrita se guarda sin avisos", async ({
   page,
