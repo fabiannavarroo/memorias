@@ -1,5 +1,11 @@
-import React, { useState, type ReactNode } from "react";
-import type { Project } from "../domain/project.js";
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { MAX_AUTHOR_LENGTH, type Project } from "../domain/project.js";
 import type {
   BibliographicEntry,
   ReferenceContext,
@@ -31,6 +37,7 @@ export function CoverSheet({
     label: string,
     max: number,
     prefix?: string,
+    multiline = false,
   ): ReactNode => (
     <span className="cover-line">
       {prefix && c[key] ? <span>{prefix}: </span> : null}
@@ -43,9 +50,11 @@ export function CoverSheet({
         rows={1}
         value={c[key]}
         onKeyDown={(e) => {
-          if (e.key === "Enter") e.preventDefault();
+          if (e.key === "Enter" && !multiline) e.preventDefault();
         }}
-        onChange={(e) => set(key, e.target.value.replace(/\n/g, " "))}
+        onChange={(e) =>
+          set(key, multiline ? e.target.value : e.target.value.replace(/\n/g, " "))
+        }
       />
     </span>
   );
@@ -98,7 +107,16 @@ export function CoverSheet({
             <span className="cover-rule" />
           </div>
           <div className="cover-people">
-            <p>{field("author", "Autor o autores", 180)}</p>
+            {/* Un autor por línea: Intro añade el siguiente debajo. */}
+            <p className="cover-authors">
+              {field(
+                "author",
+                "Autor o autores (uno por línea)",
+                MAX_AUTHOR_LENGTH,
+                undefined,
+                true,
+              )}
+            </p>
             <p className="cover-detail">
               {field("tutor", "Profesor o tutor", 180, "Profesor o tutor")}
             </p>
@@ -195,53 +213,142 @@ function CoverLogo({
     </span>
   );
 }
-/** Índice en vivo: refleja los títulos; las páginas se calculan en el PDF. */
+/**
+ * Índice en vivo: refleja los títulos; las páginas se calculan en el PDF.
+ * Si no cabe en una hoja, continúa en las siguientes: se mide entero en una
+ * hoja oculta y se reparte por entradas, sin partir ninguna.
+ */
 export function TocBlock({
   context,
   onRemove,
   onGo,
+  onPages,
 }: {
   context: ReferenceContext;
   onRemove: () => void;
   onGo: (blockId: string) => void;
+  /** Hojas que ocupa el índice en la vista por páginas. */
+  onPages?: (pages: number) => void;
 }) {
+  const entries = context.settings.toc ? tocEntries(context) : [];
+  const measure = useRef<HTMLDivElement>(null);
+  // Índice de la primera entrada de cada hoja.
+  const [starts, setStarts] = useState<number[]>([0]);
+  const signature = entries.map((e) => `${e.level}:${e.title}`).join("\n");
+  useLayoutEffect(() => {
+    const paper = measure.current;
+    if (!paper) return;
+    const run = () => {
+      if (!paper.offsetWidth) return;
+      const landscape =
+        paper.closest("[data-orientation]")?.getAttribute("data-orientation") ===
+        "landscape";
+      const page = paper.offsetWidth * (landscape ? 210 / 297 : 297 / 210);
+      const block = paper.querySelector<HTMLElement>(".sheet-toc");
+      const top = block ? parseFloat(getComputedStyle(block).paddingTop) || 0 : 0;
+      const bottom =
+        paper.querySelector<HTMLElement>(".toc-bottom-margin")?.offsetHeight ?? 0;
+      const items = [...paper.querySelectorAll<HTMLElement>("li")];
+      const actions = paper.querySelector<HTMLElement>(".sheet-block-actions");
+      const next = [0];
+      let limit = page - bottom;
+      items.forEach((li, i) => {
+        if (li.offsetTop + li.offsetHeight > limit && i > next[next.length - 1]!) {
+          next.push(i);
+          limit = li.offsetTop - top + page - bottom;
+        }
+      });
+      // La nota final no queda fuera de la última hoja.
+      const last = items.length - 1;
+      if (
+        actions &&
+        last > next[next.length - 1]! &&
+        actions.offsetTop + actions.offsetHeight > limit
+      )
+        next.push(last);
+      setStarts((prev) => (prev.join() === next.join() ? prev : next));
+    };
+    run();
+    const observer = new ResizeObserver(run);
+    observer.observe(paper);
+    void document.fonts?.ready.then(run);
+    return () => observer.disconnect();
+  }, [signature, context.settings.toc]);
+  useEffect(() => {
+    onPages?.(context.settings.toc ? starts.length : 0);
+  }, [starts.length, context.settings.toc, onPages]);
   if (!context.settings.toc) return null;
-  const entries = tocEntries(context);
+  const list = (from: number, to: number) => (
+    <ol>
+      {entries.slice(from, to).map((entry) => (
+        <li key={entry.anchor} className={`toc-level-${entry.level}`}>
+          <a
+            href={`#${entry.anchor}`}
+            onClick={(e) => {
+              e.preventDefault();
+              if (entry.anchor.startsWith("mem-block-"))
+                onGo(entry.anchor.slice("mem-block-".length));
+              else
+                document
+                  .querySelector(".sheet-bibliography")
+                  ?.scrollIntoView({ behavior: "smooth" });
+            }}
+          >
+            {entry.title}
+          </a>
+        </li>
+      ))}
+    </ol>
+  );
+  const actions = (
+    <div className="sheet-block-actions">
+      <small>Los números de página se añaden al generar el PDF.</small>
+      <button type="button" className="text-button" onClick={onRemove}>
+        Quitar índice
+      </button>
+    </div>
+  );
+  const empty = <p>Añade títulos al documento para generar el índice.</p>;
+  const shown = entries.length ? starts : [0];
   return (
-    <div className="sheet-block sheet-toc">
-      <nav className="document-toc" aria-label="Índice de contenidos">
-        <h1>Índice de contenidos</h1>
-        {entries.length ? (
-          <ol>
-            {entries.map((entry) => (
-              <li key={entry.anchor} className={`toc-level-${entry.level}`}>
-                <a
-                  href={`#${entry.anchor}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    if (entry.anchor.startsWith("mem-block-"))
-                      onGo(entry.anchor.slice("mem-block-".length));
-                    else
-                      document
-                        .querySelector(".sheet-bibliography")
-                        ?.scrollIntoView({ behavior: "smooth" });
-                  }}
-                >
-                  {entry.title}
-                </a>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p>Añade títulos al documento para generar el índice.</p>
-        )}
-      </nav>
-      <div className="sheet-block-actions">
-        <small>Los números de página se añaden al generar el PDF.</small>
-        <button type="button" className="text-button" onClick={onRemove}>
-          Quitar índice
-        </button>
+    <div className="toc-pages">
+      <div
+        ref={measure}
+        className="writing-paper sheet-page toc-measure"
+        aria-hidden="true"
+        inert
+      >
+        <div className="sheet-block sheet-toc">
+          <nav className="document-toc">
+            <h1>Índice de contenidos</h1>
+            {entries.length ? list(0, entries.length) : empty}
+          </nav>
+          {actions}
+        </div>
+        <span className="toc-bottom-margin" />
       </div>
+      {shown.map((from, page) => {
+        const to = shown[page + 1] ?? entries.length;
+        const final = page === shown.length - 1;
+        return (
+          <div key={page} className="writing-paper sheet-page">
+            <div className="sheet-block sheet-toc">
+              <nav
+                className="document-toc"
+                aria-label={
+                  page
+                    ? `Índice de contenidos (continuación, hoja ${page + 1})`
+                    : "Índice de contenidos"
+                }
+              >
+                {page ? null : <h1>Índice de contenidos</h1>}
+                {entries.length ? list(from, to) : empty}
+              </nav>
+              {final ? actions : null}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

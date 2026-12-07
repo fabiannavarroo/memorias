@@ -1,5 +1,5 @@
 import { resolveStyle } from "../templates/style.js";
-import type { Project } from "../domain/project.js";
+import { coverAuthors, type Project } from "../domain/project.js";
 import type { AcademicDocument } from "../domain/document.js";
 export function asAcademicDocument(project: Project): AcademicDocument {
   const style = resolveStyle(project.presentation);
@@ -18,7 +18,7 @@ export function asAcademicDocument(project: Project): AcademicDocument {
       school: project.cover.school,
       degree: project.cover.degree,
       subtitle: project.cover.subtitle,
-      authors: project.cover.author ? [project.cover.author] : [],
+      authors: coverAuthors(project.cover.author),
       tutor: project.cover.tutor,
       date: project.cover.date,
       logo: project.cover.logo,

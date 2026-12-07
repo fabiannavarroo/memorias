@@ -1292,7 +1292,8 @@ export default function TextEditor({
         <div className="page-label">
           CONTENIDO <span>· Vista de escritura continua</span>
         </div>
-        {top ? <div className="writing-paper sheet-page">{top}</div> : null}
+        {/* Hojas propias del bloque superior (el índice puede ocupar varias). */}
+        {top}
         <div className="writing-paper paged">
           <EditorContent editor={editor} />
         </div>

@@ -4,7 +4,7 @@ import AppearancePicker from "./AppearancePicker.js";
 import type { InstitutionId } from "../institutions/catalog.js";
 import type { Presentation } from "../templates/catalog.js";
 import type { FormEvent } from "react";
-import type { Project } from "../domain/project.js";
+import { MAX_AUTHOR_LENGTH, type Project } from "../domain/project.js";
 import { Modal } from "./Modal.js";
 import { Icon } from "./Icons.js";
 import { isStaticSite } from "./deployment.js";
@@ -107,9 +107,11 @@ export default function DocumentDialog({
           {dialog.type === "create" ? (
             <>
               <label className="field">
-                Autor o autores <small>Opcional</small>
-                <input
-                  maxLength={180}
+                Autor o autores <small>Opcional · uno por línea</small>
+                <textarea
+                  className="author-field"
+                  rows={1}
+                  maxLength={MAX_AUTHOR_LENGTH}
                   value={author}
                   onChange={(e) => onAuthor(e.target.value)}
                   placeholder="Tu nombre"

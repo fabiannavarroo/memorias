@@ -720,7 +720,8 @@ summary::-webkit-details-marker {
   color: var(--ink-tertiary);
   font-size: 12px;
 }
-.field input {
+.field input,
+.field .author-field {
   width: 100%;
   border: 1px solid var(--control-border);
   border-radius: 7px;
@@ -730,10 +731,21 @@ summary::-webkit-details-marker {
   color: var(--ink);
   font-weight: 400;
 }
-.field input::placeholder {
+.field .author-field {
+  display: block;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  resize: none;
+  field-sizing: content;
+  min-height: 0;
+}
+.field input::placeholder,
+.field .author-field::placeholder {
   color: var(--ink-muted);
 }
-.field input:focus {
+.field input:focus,
+.field .author-field:focus {
   background: var(--paper);
 }
 .form-hint {
@@ -3288,6 +3300,22 @@ summary::-webkit-details-marker {
 }
 .sheet-page .sheet-toc {
   border-bottom: 0;
+}
+/* El índice se mide entero en una hoja oculta y se reparte en varias. */
+.toc-pages {
+  position: relative;
+}
+.toc-measure {
+  position: absolute;
+  inset: 0 0 auto;
+  height: auto;
+  aspect-ratio: auto;
+  visibility: hidden;
+  pointer-events: none;
+}
+.toc-bottom-margin {
+  display: block;
+  height: var(--doc-editor-bottom, 72px);
 }
 .sheet-page .sheet-bibliography {
   padding-top: var(--doc-editor-top, 72px);

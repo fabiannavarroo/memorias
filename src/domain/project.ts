@@ -102,6 +102,13 @@ export interface Project {
   };
   content: RichNode;
 }
+/** Los autores de la portada se escriben uno por línea. */
+export const MAX_AUTHOR_LENGTH = 600;
+export const coverAuthors = (author: string): string[] =>
+  author
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
 export const MAX_PROJECT_BYTES = 8 * 1024 * 1024;
 export class ValidationError extends Error {}
 export const GENERIC_VALIDATION =
@@ -578,7 +585,7 @@ export function validateProject(value: unknown): Project {
     cover: {
       institution: text(cover.institution, 180),
       school: text(cover.school, 180),
-      author: text(cover.author, 180),
+      author: text(cover.author, MAX_AUTHOR_LENGTH),
       tutor: text(cover.tutor, 180),
       subtitle: text(cover.subtitle, 240),
       date: text(cover.date, 80),
@@ -618,7 +625,7 @@ export function createProject(
     cover: {
       institution,
       school: "",
-      author,
+      author: coverAuthors(author).join("\n"),
       tutor: "",
       subtitle: "",
       date: new Date().toLocaleDateString("es-ES", {

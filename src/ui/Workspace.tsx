@@ -72,6 +72,7 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
   }
   const [outline, setOutline] = useState<OutlineItem[]>([]);
   const [contentPages, setContentPages] = useState(1);
+  const [tocPages, setTocPages] = useState(1);
   const [pageMap, setPageMap] = useState<PageMap | null>(null);
   // En la web, los saltos de la vista salen de la maquetación real del PDF.
   const layoutClient = useRef<ReturnType<typeof createLayoutClient> | null>(
@@ -481,6 +482,7 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
             top={
               <TocBlock
                 context={references}
+                onPages={setTocPages}
                 onRemove={() =>
                   updateScholarly({ ...session.current.scholarly, toc: false })
                 }
@@ -515,7 +517,7 @@ export default function Workspace({ initial, onHome, registerGuard }: Props) {
             <span>
               ≈{" "}
               {1 +
-                (project.scholarly.toc ? 1 : 0) +
+                (project.scholarly.toc ? tocPages : 0) +
                 contentPages +
                 (showBibliography ? 1 : 0)}{" "}
               páginas · A4

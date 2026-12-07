@@ -7,7 +7,11 @@ import type {
   Column,
 } from "pdfmake/interfaces.js";
 import type { Font } from "fontkit";
-import { type Project, type RichNode } from "../domain/project.js";
+import {
+  coverAuthors,
+  type Project,
+  type RichNode,
+} from "../domain/project.js";
 import {
   chartCanvas,
   flowLayout,
@@ -852,8 +856,9 @@ export function browserDefinition(
       ],
       margin: [0, 6, 0, 25],
     });
+  const authors = coverAuthors(cover.author);
   const people = [
-    cover.author,
+    ...authors,
     cover.tutor ? `Profesor o tutor: ${cover.tutor}` : "",
     cover.studentId ? `Identificador de estudiante: ${cover.studentId}` : "",
     cover.group ? `Grupo: ${cover.group}` : "",
@@ -1018,7 +1023,7 @@ export function browserDefinition(
     }
     if (footer ? !s.footerEnabled : !s.headerEnabled) return "";
     const left = footer
-        ? (s.footerLeft ?? cover.author)
+        ? (s.footerLeft ?? authors.join(", "))
         : (s.headerLeft ?? "Memoria académica"),
       right = footer ? "" : (s.headerRight ?? cover.institution);
     const fontSize = 8;
@@ -1132,7 +1137,7 @@ export function browserDefinition(
     footer: (p) => band(p, true),
     info: {
       title: project.title,
-      author: cover.author,
+      author: coverAuthors(cover.author).join(", "),
       creator: "Memorias · PDF generado en el navegador",
       subject: "Documento académico",
     },

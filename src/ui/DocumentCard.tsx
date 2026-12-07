@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { styleVariables } from "../templates/style.js";
 import { getTemplate, getCover } from "../templates/catalog.js";
-import { plainText, type Project } from "../domain/project.js";
+import { coverAuthors, plainText, type Project } from "../domain/project.js";
 import { downloadBackup } from "../transfer/backup.js";
 import { Icon } from "./Icons.js";
 import { closeMenuOnEscape } from "./menu.js";
@@ -56,7 +56,7 @@ export default function DocumentCard({
           <div className="mini-title">{project.title}</div>
           <span className="mini-rule" />
           <span className="mini-author">
-            {project.cover.author || "Documento personal"}
+            {coverAuthors(project.cover.author).join(", ") || "Documento personal"}
           </span>
           <div className="mini-lines">
             {plainText(project.content).slice(0, 130) ||
