@@ -3,6 +3,7 @@ import {
   validateProject,
   type Project,
   ValidationError,
+  GENERIC_VALIDATION,
 } from "../domain/project.js";
 export function exportBackup(project: Project): string {
   return JSON.stringify({
@@ -71,7 +72,17 @@ export function importBackup(source: string): Project {
     throw new ValidationError(
       "La versión del contenido no coincide con la copia.",
     );
-  const project = validateProject(envelope.project);
+  let project: Project;
+  try {
+    project = validateProject(envelope.project);
+  } catch (e) {
+    // Se nombra la causa concreta, si la validación la da.
+    if (e instanceof ValidationError && e.message !== GENERIC_VALIDATION)
+      throw new ValidationError(
+        `La copia contiene datos no permitidos. ${e.message}`,
+      );
+    throw e;
+  }
   return {
     ...project,
     id: crypto.randomUUID(),

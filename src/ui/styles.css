@@ -3024,19 +3024,22 @@ summary::-webkit-details-marker {
   padding-left: 24px;
 }
 
-/* Cabecera compacta en móvil: acciones solo con icono en la fila del título. */
+/* Cabecera compacta en móvil: acciones solo con icono, en una fila propia. */
 @media (max-width: 480px) {
+  /* Título y estado en una fila; los botones en otra, sin taparse. */
   .workspace-header {
     min-height: 0;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 8px;
     padding: 8px 10px;
   }
   .document-heading {
     flex: 1 1 0;
+    min-width: 0;
   }
   .workspace-actions {
-    width: auto;
+    width: 100%;
+    justify-content: flex-end;
     border-top: 0;
     padding-top: 0;
     gap: 6px;
