@@ -309,3 +309,12 @@ test("Las gráficas con barras de error emparejan cada serie con su margen", () 
     /positivos/,
   );
 });
+test("Las fórmulas pegadas pierden color y enlaces pero conservan su contenido", async () => {
+  const { sanitizeLatex } = await import("../src/academic/unicode-latex.js");
+  assert.equal(sanitizeLatex("\\textcolor{red}{x^2}+1"), "{x^2}+1");
+  assert.equal(sanitizeLatex("{\\color{blue}a}=b"), "{a}=b");
+  assert.equal(sanitizeLatex("\\colorbox{yellow}{\\frac{1}{2}}"), "{\\frac{1}{2}}");
+  assert.equal(sanitizeLatex("\\href{https://a.es}{\\pi}"), "{\\pi}");
+  assert.equal(sanitizeLatex("\\colon x"), "\\colon x");
+  validateAcademic({ kind: "formula", latex: sanitizeLatex("\\textcolor{red}{x}"), display: true });
+});

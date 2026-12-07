@@ -104,10 +104,10 @@ export interface Project {
 }
 export const MAX_PROJECT_BYTES = 8 * 1024 * 1024;
 export class ValidationError extends Error {}
-const fail = (): never => {
-  throw new ValidationError(
-    "El archivo no es una copia compatible o contiene datos no permitidos.",
-  );
+export const GENERIC_VALIDATION =
+  "El archivo no es una copia compatible o contiene datos no permitidos.";
+const fail = (reason = GENERIC_VALIDATION): never => {
+  throw new ValidationError(reason);
 };
 const object = (value: unknown): Record<string, unknown> => {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -218,21 +218,27 @@ export function validateContent(input: unknown): RichNode {
   let academicCount = 0;
   const ids = new Set<string>();
   function parse(value: unknown, depth: number): RichNode {
-    if (depth > 24 || ++count > 30_000) return fail();
+    if (depth > 24)
+      return fail("Hay listas o citas anidadas a demasiada profundidad.");
+    if (++count > 30_000)
+      return fail("El documento supera los 30 000 elementos.");
     const raw = object(value);
     keys(raw, ["type", "text", "content", "attrs", "marks"]);
     if (
       typeof raw.type !== "string" ||
       !Object.hasOwn(allowedChildren, raw.type)
     )
-      return fail();
+      return fail(`Contiene un elemento no compatible (${String(raw.type).slice(0, 40)}).`);
     const kind = raw.type as NodeKind;
     const node: RichNode = { type: kind };
     if (kind === "text") {
+      if (typeof raw.text === "string" && raw.text.length > 300_000)
+        return fail("Un párrafo supera los 300 000 caracteres.");
       node.text = text(raw.text, 300_000);
       characters += node.text.length;
-      if (!node.text || characters > 1_000_000 || raw.content !== undefined)
-        return fail();
+      if (characters > 1_000_000)
+        return fail("El documento supera el millón de caracteres.");
+      if (!node.text || raw.content !== undefined) return fail();
     } else if (raw.text !== undefined) return fail();
     if (raw.attrs !== undefined) {
       const attrs = object(raw.attrs);
@@ -272,11 +278,27 @@ export function validateContent(input: unknown): RichNode {
       if (attrs.locator !== undefined)
         node.attrs.locator = text(attrs.locator, 80);
       if (attrs.data !== undefined) {
-        if (++academicCount > 100) return fail();
+        if (++academicCount > 100)
+          return fail(
+            "Hay más de 100 fórmulas, tablas, imágenes y gráficas en el documento.",
+          );
         try {
           node.attrs.data = validateAcademic(attrs.data);
-        } catch {
-          return fail();
+        } catch (e) {
+          const kind = (attrs.data as { kind?: unknown } | null)?.kind;
+          const name =
+            kind === "formula"
+              ? "Una fórmula"
+              : kind === "table"
+                ? "Una tabla"
+                : kind === "image"
+                  ? "Una imagen"
+                  : kind === "chart"
+                    ? "Una gráfica"
+                    : "Un elemento";
+          return fail(
+            `${name} no es válida: ${e instanceof Error ? e.message : "datos no permitidos."}`,
+          );
         }
         if (
           (kind === "inlineFormula" &&
@@ -291,7 +313,9 @@ export function validateContent(input: unknown): RichNode {
         if (attrs.id === null) node.attrs.id = null;
         else {
           const id = text(attrs.id, 80);
-          if (!/^[a-zA-Z0-9_-]+$/.test(id) || ids.has(id)) return fail();
+          if (!/^[a-zA-Z0-9_-]+$/.test(id)) return fail();
+          if (ids.has(id))
+            return fail("Hay dos bloques con el mismo identificador interno.");
           ids.add(id);
           node.attrs.id = id;
         }
@@ -353,17 +377,21 @@ export function validateContent(input: unknown): RichNode {
     )
       return fail();
     if (kind === "heading" && !node.attrs?.level) return fail();
-    if (raw.marks !== undefined) {
+    // Un salto de línea dentro de texto con formato hereda sus marcas; no
+    // significan nada en un salto, así que se descartan.
+    const rawMarks =
+      kind === "hardBreak" && Array.isArray(raw.marks) ? undefined : raw.marks;
+    if (rawMarks !== undefined) {
       if (
         !["text", "inlineFormula", "citation", "crossReference"].includes(
           kind,
         ) ||
-        !Array.isArray(raw.marks) ||
-        raw.marks.length > 6
+        !Array.isArray(rawMarks) ||
+        rawMarks.length > 8
       )
         return fail();
       const seen = new Set<string>();
-      node.marks = raw.marks.map((mark) => {
+      node.marks = rawMarks.map((mark) => {
         const m = object(mark);
         keys(m, ["type", "attrs"]);
         if (
@@ -384,7 +412,10 @@ export function validateContent(input: unknown): RichNode {
           const a = object(m.attrs);
           keys(a, ["href", "target", "rel", "class", "title"]);
           const href = text(a.href, 2048);
-          if (!safeLink(href)) return fail();
+          if (!safeLink(href))
+            return fail(
+              "Hay un enlace que no empieza por https://, http:// o mailto:.",
+            );
           return {
             type: "link" as const,
             attrs: {

@@ -281,3 +281,43 @@ test("Color, resaltado y tamaño se normalizan y los valores ajenos se descartan
   );
   assert.throws(() => content({ fontFamily: "Comic Sans" }));
 });
+test("Un salto de línea dentro de texto con formato se guarda y los fallos dicen su causa", () => {
+  const doc = (content: unknown[]) => ({
+    type: "doc",
+    content: [{ type: "paragraph", content }],
+  });
+  const saved = validateContent(
+    doc([
+      { type: "text", text: "a", marks: [{ type: "bold" }] },
+      { type: "hardBreak", marks: [{ type: "bold" }] },
+      { type: "text", text: "b", marks: [{ type: "bold" }] },
+    ]),
+  );
+  assert.equal(saved.content![0]!.content![1]!.marks, undefined);
+  assert.throws(
+    () =>
+      validateContent({
+        type: "doc",
+        content: [
+          {
+            type: "academicBlock",
+            attrs: { data: { kind: "formula", latex: "\\color{red}x", display: true } },
+          },
+        ],
+      }),
+    /Una fórmula no es válida/,
+  );
+  assert.throws(
+    () =>
+      validateContent(
+        doc([
+          {
+            type: "text",
+            text: "x",
+            marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }],
+          },
+        ]),
+      ),
+    /enlace/,
+  );
+});

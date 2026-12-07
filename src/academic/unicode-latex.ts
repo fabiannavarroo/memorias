@@ -95,3 +95,58 @@ export function looksLikeMath(line: string): boolean {
   if (words.some((w) => !functions.test(w))) return false;
   return /[=<>≤≥≠≈±×÷√∞∑∫∈∉⊂⊆∪∩∖^/⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉−]/u.test(text);
 }
+/** Índice justo después del grupo `{…}` que empieza en `start` (o -1). */
+function groupEnd(latex: string, start: number): number {
+  let i = start;
+  while (latex[i] === " ") i++;
+  if (latex[i] !== "{") return -1;
+  for (let depth = 0; i < latex.length; i++) {
+    if (latex[i] === "\\") i++;
+    else if (latex[i] === "{") depth++;
+    else if (latex[i] === "}" && --depth === 0) return i + 1;
+  }
+  return -1;
+}
+const inner = (group: string) => group.trim().slice(1, -1);
+/**
+ * Quita de una fórmula pegada las órdenes que la aplicación no admite (color,
+ * enlaces, imágenes, HTML) y conserva su contenido matemático.
+ */
+export function sanitizeLatex(input: string): string {
+  // orden → [grupos que se descartan, grupos que se conservan]
+  const rules: Record<string, [number, number]> = {
+    textcolor: [1, 1], colorbox: [1, 1], fcolorbox: [2, 1], href: [1, 1],
+    htmlClass: [1, 1], htmlId: [1, 1], htmlStyle: [1, 1], htmlData: [1, 1],
+    color: [1, 0], includegraphics: [1, 0], url: [0, 1],
+  };
+  let out = input;
+  for (let guard = 0; guard < 200; guard++) {
+    const m = /\\(textcolor|colorbox|fcolorbox|href|htmlClass|htmlId|htmlStyle|htmlData|color|includegraphics|url)(?![A-Za-z])/.exec(out);
+    if (!m) break;
+    const [drop, keep] = rules[m[1]!]!;
+    let i = m.index + m[0].length;
+    // Opciones entre corchetes, como en \includegraphics[width=…]{…}.
+    if (/^\s*\[/.test(out.slice(i))) {
+      const close = out.indexOf("]", i);
+      if (close < 0) break;
+      i = close + 1;
+    }
+    const groups: string[] = [];
+    let ok = true;
+    for (let g = 0; g < drop + keep; g++) {
+      const end = groupEnd(out, i);
+      if (end < 0) {
+        ok = false;
+        break;
+      }
+      groups.push(out.slice(i, end));
+      i = end;
+    }
+    // \color{rojo} sin llaves válidas, o grupos incompletos: se quita la orden.
+    const kept = ok ? groups.slice(drop).map(inner).join("") : "";
+    const replacement =
+      m[1] === "url" ? `\\text{${kept}}` : keep ? `{${kept}}` : "";
+    out = out.slice(0, m.index) + replacement + out.slice(ok ? i : m.index + m[0].length);
+  }
+  return out;
+}

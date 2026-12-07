@@ -1,6 +1,10 @@
 import katex from "katex";
 import { safeLink } from "../domain/project.js";
-import { looksLikeMath, textToLatex } from "../academic/unicode-latex.js";
+import {
+  looksLikeMath,
+  sanitizeLatex,
+  textToLatex,
+} from "../academic/unicode-latex.js";
 const allowed = new Set([
   "P",
   "BR",
@@ -106,7 +110,7 @@ function mathSource(node: Element): { latex: string; display: boolean } | null {
     node.classList.contains("katex-display") ||
     node.getAttribute("display") === "block" ||
     node.querySelector("math[display='block']") !== null;
-  return { latex: latex.slice(0, 3000), display };
+  return { latex: sanitizeLatex(latex).slice(0, 3000), display };
 }
 function formula(latex: string, display: boolean): Element {
   const el = document.createElement(display ? "div" : "span");

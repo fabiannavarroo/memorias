@@ -683,3 +683,18 @@ test("El PDF rechaza una portada desbordada en lugar de entregar texto recortado
     error: expect.stringContaining("portada que no cabe"),
   });
 });
+test("Un salto de línea dentro de texto en negrita se guarda sin avisos", async ({
+  page,
+}) => {
+  await create(page, "Saltos con formato");
+  const editor = page.getByRole("textbox", { name: "Contenido del documento" });
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+b");
+  await page.keyboard.type("Primera línea");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("Segunda línea");
+  await saved(page);
+  await expect(page.getByText("no se ha guardado")).toHaveCount(0);
+  await page.reload();
+  await expect(editor).toContainText("Segunda línea");
+});

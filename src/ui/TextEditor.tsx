@@ -46,7 +46,12 @@ import {
   FontSize,
   TextStyle,
 } from "@tiptap/extension-text-style";
-import { validateContent, safeLink, type RichNode } from "../domain/project.js";
+import {
+  validateContent,
+  safeLink,
+  GENERIC_VALIDATION,
+  type RichNode,
+} from "../domain/project.js";
 import { BlockIdentity, PageBreak } from "../editor/extensions.js";
 import {
   Pagination,
@@ -642,9 +647,13 @@ export default function TextEditor({
           callbacks.current.onChange(nextContent);
         callbacks.current.onError("");
         outline(updated);
-      } catch {
+      } catch (e) {
+        const reason =
+          e instanceof Error && e.message !== GENERIC_VALIDATION
+            ? e.message
+            : "contiene algo que la aplicación no admite.";
         callbacks.current.onError(
-          "Este contenido supera los límites de edición y todavía no se ha guardado. Deshaz el último cambio o reduce su tamaño antes de salir.",
+          `El último cambio no se ha guardado: ${reason} Deshazlo (Ctrl/⌘ + Z) o corrígelo; lo anterior sigue guardado.`,
         );
       }
     },

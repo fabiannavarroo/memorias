@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormulaData } from "../academic/data.js";
-import { textToLatex, unicodeToLatex } from "../academic/unicode-latex.js";
+import {
+  sanitizeLatex,
+  textToLatex,
+  unicodeToLatex,
+} from "../academic/unicode-latex.js";
 /**
  * Parte de la API de MathLive que se usa. TypeScript resuelve los tipos de su
  * versión de servidor; el cliente carga la de navegador.
@@ -122,11 +126,12 @@ export default function FormulaFields({
     [cols, setCols] = useState(2),
     [matrix, setMatrix] = useState<(typeof MATRICES)[number][0]>("pmatrix");
   // Toda edición guarda solo LaTeX: la antigua estructura deja de aplicarse.
-  const emit = (latex: string) =>
+  const emit = (latex: string, clean = true) =>
     latest.current.onChange({
       kind: "formula",
       display: latest.current.data.display,
-      latex,
+      // El menú de MathLive permite colores; aquí no se admiten.
+      latex: clean ? sanitizeLatex(latex) : latex,
     });
   const read = (mf: MathfieldElement) =>
     mf.getValue("latex-without-placeholders");
@@ -308,6 +313,8 @@ export default function FormulaFields({
               /[^\x00-\x7f]/.test(e.target.value)
                 ? unicodeToLatex(e.target.value)
                 : e.target.value,
+              // Lo que se escribe a mano no se toca; si no vale, se avisa.
+              false,
             )
           }
         />
