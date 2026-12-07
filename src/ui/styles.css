@@ -2526,7 +2526,10 @@ summary::-webkit-details-marker {
   left: 50%;
   transform: translateX(-50%);
   z-index: 5;
-  display: none;
+  /* Sigue en el árbol accesible: transparente e inerte hasta seleccionar la figura. */
+  display: flex;
+  opacity: 0;
+  pointer-events: none;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
@@ -2553,7 +2556,8 @@ summary::-webkit-details-marker {
 }
 .image-node.is-selected .image-toolbar,
 .image-node:focus-within .image-toolbar {
-  display: flex;
+  opacity: 1;
+  pointer-events: auto;
 }
 .image-toolbar button {
   padding: 4px 6px;
@@ -3588,4 +3592,8 @@ summary::-webkit-details-marker {
 }
 .history-empty {
   color: var(--ink-secondary);
+}
+/* Figura con texto al lado: el contenedor flota; el bloque no añade margen. */
+:is([data-wrap="left"], [data-wrap="right"]) > .block-node {
+  margin: 0;
 }

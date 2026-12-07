@@ -1,6 +1,19 @@
 import { blockAnchor, renderReference } from "../scholarly/render.js";
 import type { ReferenceContext } from "../scholarly/model.js";
 import { academicHtml } from "../academic/render.js";
+import {
+  clearBefore,
+  figureLayout,
+  type AcademicData,
+} from "../academic/data.js";
+/** Figura con texto al lado: el contenedor flota con el ancho de la figura. */
+function wrapAttrs(data: AcademicData): string {
+  if (data.kind !== "image" && data.kind !== "chart") return "";
+  const layout = figureLayout(data);
+  return layout.float
+    ? ` data-wrap="${layout.float}" style="width:${layout.width}%"`
+    : "";
+}
 import type { RichNode } from "../domain/project.js";
 // Kept independent from Tiptap and the DOM: only validated nodes reach this renderer.
 const escape = (value: string) =>
@@ -42,10 +55,13 @@ export function renderRichText(
   context?: ReferenceContext,
   path: number[] = [],
 ): string {
+  // El documento pinta sus bloques él mismo (con los despejes de figuras).
   const body =
-    node.content
-      ?.map((child, i) => renderRichText(child, context, [...path, i]))
-      .join("") ?? "";
+    node.type === "doc"
+      ? ""
+      : (node.content
+          ?.map((child, i) => renderRichText(child, context, [...path, i]))
+          .join("") ?? "");
   const key = node.attrs?.id ?? `path-${path.join("-")}`;
   const id =
     context || node.attrs?.id
@@ -61,14 +77,25 @@ export function renderRichText(
         ? marked(renderReference(node, context), node)
         : "[Referencia]";
     case "academicBlock":
-      return `<div${id} class="academic-object" data-kind="${node.attrs!.data!.kind}">${academicHtml(node.attrs!.data!, context?.byId.get(key)?.prefix ?? "")}</div>`;
+      return `<div${id} class="academic-object" data-kind="${node.attrs!.data!.kind}"${wrapAttrs(node.attrs!.data!)}>${academicHtml(node.attrs!.data!, context?.byId.get(key)?.prefix ?? "")}</div>`;
     case "inlineFormula":
       return marked(
         `<span${id} class="academic-inline">${academicHtml(node.attrs!.data!)}</span>`,
         node,
       );
-    case "doc":
-      return body;
+    case "doc": {
+      // Tras una fila de figuras que no deja sitio, el texto sigue debajo.
+      const clear = clearBefore(node.content ?? []);
+      return (
+        node.content
+          ?.map(
+            (child, i) =>
+              (clear.has(i) ? '<div class="float-clear"></div>' : "") +
+              renderRichText(child, context, [...path, i]),
+          )
+          .join("") ?? ""
+      );
+    }
     case "text": {
       return marked(escape(node.text ?? ""), node);
     }

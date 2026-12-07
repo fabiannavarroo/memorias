@@ -318,3 +318,30 @@ test("Las fórmulas pegadas pierden color y enlaces pero conservan su contenido"
   assert.equal(sanitizeLatex("\\colon x"), "\\colon x");
   validateAcademic({ kind: "formula", latex: sanitizeLatex("\\textcolor{red}{x}"), display: true });
 });
+test("Las figuras con texto al lado flotan y el texto baja si no queda sitio", async () => {
+  const { figureLayout, clearBefore, chartCanvas } = await import("../src/academic/data.js");
+  const { figureFixture } = await import("./figure-fixture.js");
+  const { renderRichText } = await import("../src/pdf/rich-text.js");
+  const p = figureFixture();
+  const nodes = p.content.content!;
+  const data = (id: string) => nodes.find((n) => n.attrs?.id === id)!.attrs!.data!;
+  assert.deepEqual(figureLayout(data("foto-izquierda") as never), {
+    width: 40, align: "left", captionAlign: "center", float: "left",
+  });
+  assert.equal(figureLayout(data("grafica-derecha") as never).float, "right");
+  assert.equal(figureLayout(data("grafica-centro") as never).float, null);
+  // A todo el ancho no hay texto al lado aunque se pida.
+  assert.equal(figureLayout({ ...(data("foto-a") as object), widthPercent: 100 } as never).float, null);
+  // La pareja ocupa el 96 %: el párrafo siguiente empieza debajo.
+  const clear = clearBefore(nodes);
+  assert.ok(clear.has(nodes.findIndex((n) => n.attrs?.id === "p3")));
+  assert.ok(!clear.has(nodes.findIndex((n) => n.attrs?.id === "p1")));
+  assert.deepEqual(chartCanvas({ ...(data("grafica-b") as object), widthPercent: 100 } as never), { width: 640, height: 340 });
+  assert.ok(chartCanvas(data("grafica-b") as never).height / chartCanvas(data("grafica-b") as never).width > 340 / 640);
+  validateAcademic(data("grafica-derecha"));
+  assert.throws(() => validateAcademic({ ...(data("grafica-b") as object), widthPercent: 5 }));
+  const html = renderRichText(p.content);
+  assert.match(html, /data-wrap="left" style="width:40%"/);
+  assert.match(html, /data-wrap="right" style="width:45%"/);
+  assert.equal(html.match(/class="float-clear"/g)?.length, 1);
+});

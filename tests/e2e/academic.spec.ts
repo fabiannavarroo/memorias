@@ -262,6 +262,8 @@ test("Gráfica desde tabla, separador decimal, datos ausentes y edición de tipo
     .click();
   await saved(page);
   await page.reload();
+  // La barra de la gráfica aparece al seleccionarla.
+  await page.locator('[data-academic-kind="chart"] .chart-frame').last().click();
   await page
     .getByRole("button", { name: "Editar gráfica", exact: true })
     .last()
@@ -456,4 +458,34 @@ test("Una tabla ancha de doce columnas se exporta en A4 horizontal sin perder ce
   await page.getByRole("button", { name: "Exportar PDF", exact: true }).click();
   await mkdir(resolve("tmp/pdfs/fase-4"), { recursive: true });
   await (await pending).saveAs(resolve("tmp/pdfs/fase-4/tabla-ancha.pdf"));
+});
+test("Imágenes y gráficas se colocan con texto al lado y cambian de tamaño", async ({
+  page,
+}) => {
+  const { figureFixture } = await import("../figure-fixture.js");
+  const { exportBackup } = await import("../../src/transfer/backup.js");
+  const p = figureFixture();
+  await page.goto("/");
+  await page.getByLabel("Importar copia editable").setInputFiles({
+    name: "figuras.memorias",
+    mimeType: "application/json",
+    buffer: Buffer.from(exportBackup(p)),
+  });
+  await page.getByRole("button", { name: `Abrir ${p.title}`, exact: true }).click();
+  const editor = page.getByRole("textbox", { name: "Contenido del documento" });
+  await expect(editor).toBeVisible();
+  await expect(editor.locator('[data-wrap="left"]')).toHaveCount(3);
+  await expect(editor.locator('[data-wrap="right"]')).toHaveCount(1);
+  await expect(editor.locator(".float-clear")).toHaveCount(1);
+  // La gráfica centrada pasa a tener texto al lado y se reduce con el teclado.
+  const chart = editor.locator('[data-academic-kind="chart"]').last();
+  await chart.locator(".chart-frame").click();
+  await chart.getByRole("button", { name: "Texto al lado" }).click();
+  await expect(editor.locator('[data-wrap="left"]')).toHaveCount(4);
+  const slider = chart.getByRole("slider", { name: "Ancho de gráfica" });
+  await expect(slider).toHaveAttribute("aria-valuenow", "60");
+  await slider.press("ArrowLeft");
+  await expect(slider).toHaveAttribute("aria-valuenow", "55");
+  await chart.getByRole("button", { name: "Centro", exact: true }).click();
+  await expect(editor.locator('[data-wrap="left"]')).toHaveCount(3);
 });

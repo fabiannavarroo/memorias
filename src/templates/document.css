@@ -316,9 +316,47 @@
   object-fit: contain;
 }
 .document-theme .academic-chart {
-  width: 100%;
+  max-width: 100%;
   break-inside: avoid;
   margin: 12pt 0;
+}
+.document-theme .academic-chart.align-left {
+  margin-left: 0;
+  margin-right: auto;
+}
+.document-theme .academic-chart.align-center {
+  margin-left: auto;
+  margin-right: auto;
+}
+.document-theme .academic-chart.align-right {
+  margin-left: auto;
+  margin-right: 0;
+}
+/*
+ * Texto al lado: la figura flota y los párrafos la rodean. Títulos, listas,
+ * tablas y demás bloques empiezan por debajo, igual que en el PDF de la web.
+ */
+/* La separación va dentro del ancho: dos figuras al 50 % caben juntas. */
+.document-theme [data-wrap="left"] {
+  float: left;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 2pt 14pt 8pt 0;
+}
+.document-theme [data-wrap="right"] {
+  float: right;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 2pt 0 8pt 14pt;
+}
+.document-theme :is([data-wrap="left"], [data-wrap="right"])
+  :is(.academic-image, .academic-chart) {
+  margin: 0;
+}
+.document-theme :is(.document-body, .ProseMirror)
+  > :not(p, [data-wrap="left"], [data-wrap="right"], .page-gap),
+.document-theme .float-clear {
+  clear: both;
 }
 .document-theme .academic-chart svg {
   display: block;

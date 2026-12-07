@@ -29,6 +29,8 @@ export interface ImageData {
   captionAlign?: "left" | "center" | "right";
   /** Sin «Figura N.» aunque la numeración esté activada. */
   unnumbered?: boolean;
+  /** Texto al lado: la figura se coloca a su lado (align) y el texto la rodea. */
+  wrap?: boolean;
 }
 export interface ChartData {
   kind: "chart";
@@ -57,6 +59,11 @@ export interface ChartData {
   yScale: "value" | "log";
   /** Sin «Figura N.» aunque la numeración esté activada. */
   unnumbered?: boolean;
+  /** Ancho en % de la línea; si falta, ocupa todo el ancho. */
+  widthPercent?: number;
+  align?: "left" | "center" | "right";
+  captionAlign?: "left" | "center" | "right";
+  wrap?: boolean;
 }
 export type AcademicData = FormulaData | TableData | ImageData | ChartData;
 export const CHART_TYPES = [
@@ -227,6 +234,7 @@ export function validateAcademic(value: unknown): AcademicData {
       "align",
       "captionAlign",
       "unnumbered",
+      "wrap",
     ],
     chart: [
       "kind",
@@ -244,12 +252,18 @@ export function validateAcademic(value: unknown): AcademicData {
       "xScale",
       "yScale",
       "unnumbered",
+      "widthPercent",
+      "align",
+      "captionAlign",
+      "wrap",
     ],
   }[kind];
   if (Object.keys(v).some((k) => !allowed.includes(k)))
     throw Error("El elemento contiene datos no permitidos.");
   const unnumbered =
     v.unnumbered === undefined ? {} : bool(v.unnumbered) ? { unnumbered: true } : {};
+  const wrap = v.wrap === undefined ? {} : bool(v.wrap) ? { wrap: true } : {};
+  const sides = ["left", "center", "right"] as const;
   if (kind === "formula") {
     const latex = stringValue(v.latex, 3000);
     if (
@@ -298,6 +312,7 @@ export function validateAcademic(value: unknown): AcademicData {
         ? { captionAlign: pick(v.captionAlign, ["left", "center", "right"]) }
         : {}),
       ...unnumbered,
+      ...wrap,
     };
   }
   if (kind === "table") {
@@ -351,6 +366,14 @@ export function validateAcademic(value: unknown): AcademicData {
     xScale: pick(v.xScale, ["value", "log"]),
     yScale: pick(v.yScale, ["value", "log"]),
     ...unnumbered,
+    ...(v.widthPercent !== undefined
+      ? { widthPercent: num(v.widthPercent, 10, 100) }
+      : {}),
+    ...(v.align !== undefined ? { align: pick(v.align, sides) } : {}),
+    ...(v.captionAlign !== undefined
+      ? { captionAlign: pick(v.captionAlign, sides) }
+      : {}),
+    ...wrap,
   };
   chartNumbers(result);
   return result;
@@ -393,4 +416,58 @@ export function newAcademic(kind: AcademicKind): AcademicData {
     xScale: "value",
     yScale: "value",
   };
+}
+/** Elementos que se pueden colocar en la hoja: imagen o gráfica. */
+export type FigureData = ImageData | ChartData;
+/** Colocación efectiva de una figura (las gráficas antiguas ocupan todo el ancho). */
+export function figureLayout(d: FigureData): {
+  width: number;
+  align: "left" | "center" | "right";
+  captionAlign: "left" | "center" | "right";
+  /** Lado al que flota con el texto alrededor, o null si va en su propia línea. */
+  float: "left" | "right" | null;
+} {
+  const width = d.widthPercent ?? 100,
+    align = d.align ?? "center";
+  return {
+    width,
+    align,
+    captionAlign: d.captionAlign ?? "center",
+    float: d.wrap && width < 100 ? (align === "right" ? "right" : "left") : null,
+  };
+}
+/** Tamaño del lienzo de una gráfica: las reducidas, algo más altas y con textos legibles. */
+export function chartCanvas(d: ChartData): { width: number; height: number } {
+  const scale = Math.min(1, (d.widthPercent ?? 100) / 100);
+  return {
+    width: Math.round(640 * Math.max(0.6, scale)),
+    height: Math.round(340 * Math.max(0.8, scale)),
+  };
+}
+/** Si las figuras de una fila dejan menos de esto, el texto empieza debajo. */
+export const MIN_TEXT_BESIDE = 30;
+type FlowNode = { type: string; attrs?: { data?: unknown } | null };
+/**
+ * Posiciones (índices de bloque) delante de las que el texto debe empezar por
+ * debajo de las figuras: tras una fila de figuras con texto al lado que no
+ * deja sitio suficiente para escribir.
+ */
+export function clearBefore(nodes: readonly FlowNode[]): Set<number> {
+  const result = new Set<number>();
+  let used = 0;
+  nodes.forEach((node, i) => {
+    const data = node.attrs?.data as AcademicData | undefined;
+    const layout =
+      node.type === "academicBlock" &&
+      (data?.kind === "image" || data?.kind === "chart")
+        ? figureLayout(data)
+        : null;
+    if (layout?.float) {
+      used += layout.width;
+      return;
+    }
+    if (used > 100 - MIN_TEXT_BESIDE) result.add(i);
+    used = 0;
+  });
+  return result;
 }

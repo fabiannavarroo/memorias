@@ -14,7 +14,9 @@ import {
 } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
 import {
+  chartCanvas,
   chartNumbers,
+  figureLayout,
   isErrorChart,
   isPieChart,
   validateAcademic,
@@ -42,11 +44,15 @@ export const escapeAcademic = (s: string) =>
   );
 export function renderChart(d: ChartData): string {
   const { labels, series, x } = chartNumbers(d);
+  // Una gráfica reducida se dibuja en un lienzo más pequeño en lugar de
+  // encogerla: así sus textos conservan un tamaño legible.
+  const size = chartCanvas(d),
+    canvas = size.width;
   const chart = init(null, null, {
     renderer: "svg",
     ssr: true,
-    width: 640,
-    height: 340,
+    width: size.width,
+    height: size.height,
   });
   const axis = (label: string, unit: string) =>
     [label, unit ? `(${unit})` : ""].filter(Boolean).join(" ");
@@ -58,7 +64,7 @@ export function renderChart(d: ChartData): string {
       title: {
         text: d.title,
         left: "center",
-        textStyle: { fontSize: 16, width: 600, overflow: "break" },
+        textStyle: { fontSize: 16, width: canvas - 40, overflow: "break" },
       },
       legend: {
         show: d.legend,
@@ -116,6 +122,10 @@ function pieOption(
         label: {
           show: true,
           fontSize: 11,
+          // Sin contorno: en el PDF de la web el trazo blanco tapaba las cifras.
+          color: "#333",
+          textBorderWidth: 0,
+          textBorderColor: "transparent",
           // Porcentaje con el separador decimal elegido en la gráfica.
           formatter: (p: { name: string; percent: number }) =>
             `${p.name}: ${p.percent.toFixed(1).replace(".", d.decimal)} %`,
@@ -273,10 +283,16 @@ export function academicHtml(input: AcademicData, prefix = ""): string {
       maxExpand: 500,
       maxSize: 20,
     });
-  if (d.kind === "image")
-    return `<figure class="academic-image align-${d.align}" style="width:${d.widthPercent}%"><img src="${d.image.dataUrl}" alt="${e(d.alt)}">${prefix || d.caption ? `<figcaption style="text-align:${d.captionAlign ?? "center"}">${e([prefix, d.caption].filter(Boolean).join(" "))}</figcaption>` : ""}</figure>`;
-  if (d.kind === "chart")
-    return `<figure class="academic-chart">${renderChart(d)}${prefix || d.caption ? `<figcaption>${e([prefix, d.caption].filter(Boolean).join(" "))}</figcaption>` : ""}</figure>`;
+  if (d.kind === "image" || d.kind === "chart") {
+    // Con texto al lado, el ancho lo lleva el contenedor que flota.
+    const layout = figureLayout(d),
+      width = layout.float ? 100 : layout.width;
+    const body =
+      d.kind === "image"
+        ? `<img src="${d.image.dataUrl}" alt="${e(d.alt)}">`
+        : renderChart(d);
+    return `<figure class="academic-${d.kind} align-${layout.align}" style="width:${width}%">${body}${prefix || d.caption ? `<figcaption style="text-align:${layout.captionAlign}">${e([prefix, d.caption].filter(Boolean).join(" "))}</figcaption>` : ""}</figure>`;
+  }
   const row = (r: string[], tag: "th" | "td") =>
     `<tr>${r.map((v, i) => `<${tag} style="text-align:${d.aligns[i]}">${e(v).replaceAll("\n", "<br>")}</${tag}>`).join("")}</tr>`;
   return `<div class="academic-table"><table>${prefix || d.title ? `<caption>${e([prefix, d.title].filter(Boolean).join(" "))}</caption>` : ""}<colgroup>${d.widths.map((w) => `<col style="width:${w}%">`).join("")}</colgroup>${d.header ? `<thead>${row(d.cells[0]!, "th")}</thead>` : ""}<tbody>${d.cells

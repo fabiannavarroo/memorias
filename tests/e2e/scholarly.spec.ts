@@ -105,6 +105,8 @@ test("Numeración de figuras y tablas y referencias cruzadas se actualizan al re
     page.locator(".reference-node-label").filter({ hasText: "Figura 1" }),
   ).toHaveCount(1);
   const original = await snapshot(page);
+  // La barra de la gráfica aparece al seleccionarla.
+  await page.locator('[data-academic-kind="chart"] .chart-frame').first().click();
   await page
     .getByRole("button", { name: "Subir gráfica", exact: true })
     .first()
@@ -117,7 +119,10 @@ test("Numeración de figuras y tablas y referencias cruzadas se actualizan al re
     "Figura 2.",
   );
   await expect(
-    page.getByRole("textbox", { name: "Pie de la figura" }).first(),
+    page
+      .locator(".academic-image")
+      .getByRole("textbox", { name: "Pie de la figura" })
+      .first(),
   ).toHaveValue("Imagen ficticia de ensayo");
   // El título de la tabla se edita en la hoja, en un campo del propio pie.
   await expect(page.locator(".academic-table caption").first()).toContainText(
@@ -358,7 +363,7 @@ test("Se puede quitar «Figura N.» solo de una imagen concreta", async ({
   await expect(caption).not.toContainText("Figura");
   // Las demás figuras siguen numeradas y la secuencia se recalcula.
   await expect(page.getByRole("figure").nth(1)).toHaveAccessibleName(/^Figura 1\./);
-  await expect(page.locator(".figure-prefix").first()).toContainText("Figura 4.");
+  await expect(page.locator(".academic-image .figure-prefix").first()).toContainText("Figura 4.");
   await expect(
     page.getByRole("button", { name: "Poner número", exact: true }),
   ).toHaveCount(1);

@@ -52,7 +52,11 @@ import {
   GENERIC_VALIDATION,
   type RichNode,
 } from "../domain/project.js";
-import { BlockIdentity, PageBreak } from "../editor/extensions.js";
+import {
+  BlockIdentity,
+  FloatClear,
+  PageBreak,
+} from "../editor/extensions.js";
 import {
   Pagination,
   repaginate,
@@ -459,6 +463,7 @@ export default function TextEditor({
       BackgroundColor,
       FontSize,
       BlockIdentity,
+      FloatClear,
       PageBreak,
       Pagination.configure({
         onPages: (pages) => callbacks.current.onPages?.(pages),

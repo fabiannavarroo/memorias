@@ -8,7 +8,14 @@ import type {
 } from "pdfmake/interfaces.js";
 import type { Font } from "fontkit";
 import { type Project, type RichNode } from "../domain/project.js";
-import { type AcademicData } from "../academic/data.js";
+import {
+  chartCanvas,
+  clearBefore,
+  figureLayout,
+  type AcademicData,
+  type FigureData,
+} from "../academic/data.js";
+import { pngSize } from "../domain/logo.js";
 import {
   referenceContext,
   referenceText,
@@ -368,70 +375,52 @@ export function browserDefinition(
       };
     }
     if (data.kind === "image" || data.kind === "chart") {
+      const layout = figureLayout(data);
       const label = [prefix, data.caption].filter(Boolean).join(" ");
       const cap: Content = label
-        ? {
-            ...caption(label),
-            id: anchor,
-            ...(data.kind === "image"
-              ? { alignment: data.captionAlign ?? "center" }
-              : {}),
-          }
+        ? { ...caption(label), id: anchor, alignment: layout.captionAlign }
         : { text: "\u200B", id: anchor, fontSize: 0.01 };
+      // Con texto al lado, `available` ya es el ancho de la figura.
+      const figureWidth = layout.float
+        ? available
+        : (available * layout.width) / 100;
+      const capHeight = label
+        ? textHeight(
+            label,
+            { font: captionFont, fontSize: 10, italics: true },
+            figureWidth,
+          ) + 16
+        : 0;
+      const offset = layout.float
+        ? 0
+        : layout.align === "center"
+          ? (available - figureWidth) / 2
+          : layout.align === "right"
+            ? available - figureWidth
+            : 0;
+      let body: Content;
       if (data.kind === "image") {
-        const imageWidth = (available * data.widthPercent) / 100;
-        const capHeight = label
-          ? textHeight(
-              label,
-              { font: captionFont, fontSize: 10, italics: true },
-              imageWidth,
-            ) + 16
-          : 0;
         const remaining = height - capHeight - 24;
         if (remaining < 20)
           throw Error(
             "El pie de una imagen no cabe en una página. Acórtalo o aumenta el ancho de la imagen.",
           );
-        const offset =
-          data.align === "center"
-            ? (available - imageWidth) / 2
-            : data.align === "right"
-              ? available - imageWidth
-              : 0;
-        return {
-          columns: [
-            ...(offset > 0 ? [{ width: offset, text: "" }] : []),
-            {
-              width: imageWidth,
-              stack: [
-                { image: data.image.dataUrl, fit: [imageWidth, remaining] },
-                cap,
-              ],
-            },
-          ],
-          unbreakable: true,
-          margin: [0, 8, 0, 6],
-        } as Content;
+        body = { image: data.image.dataUrl, fit: [figureWidth, remaining] };
+      } else {
+        const canvas = chartCanvas(data);
+        if ((figureWidth * canvas.height) / canvas.width + capHeight > height - 24)
+          throw Error(
+            "La gráfica y su pie no caben en una página. Reduce el pie o modifica los márgenes.",
+          );
+        body = { svg: prepared.charts.get(id)!, width: figureWidth };
       }
-      const svg = prepared.charts.get(id)!;
-      if (
-        (available * 340) / 640 +
-          (label
-            ? textHeight(
-                label,
-                { font: captionFont, fontSize: 10, italics: true },
-                available,
-              ) + 16
-            : 0) >
-        height - 24
-      )
-        throw Error(
-          "La gráfica y su pie no caben en una página. Reduce el pie o modifica los márgenes.",
-        );
       return {
-        stack: [{ svg, width: available }, cap],
+        columns: [
+          ...(offset > 0 ? [{ width: offset, text: "" }] : []),
+          { width: figureWidth, stack: [body, cap] },
+        ],
         unbreakable: true,
-        margin: [0, 8, 0, 6],
+        margin: layout.float ? [0, 2, 0, 8] : [0, 8, 0, 6],
       } as Content;
     }
     const title = [prefix, data.title].filter(Boolean).join(" "),
@@ -551,14 +540,18 @@ export function browserDefinition(
    * Marca de maquetación: un estilo inexistente que pdfmake ignora al dibujar
    * pero conserva al informar de dónde cae cada nodo (vista por páginas).
    */
-  function block(n: RichNode, available: number): Content {
-    const content = blockContent(n, available),
+  function block(n: RichNode, available: number, gapAfter = true): Content {
+    const content = blockContent(n, available, gapAfter),
       id = n.attrs?.id;
     return id && content && typeof content === "object" && !Array.isArray(content)
       ? ({ stack: [content], style: `mem-layout-${id}` } as Content)
       : content;
   }
-  function blockContent(n: RichNode, available: number): Content {
+  function blockContent(
+    n: RichNode,
+    available: number,
+    gapAfter = true,
+  ): Content {
     const id = n.attrs?.id,
       anchor = id ? blockAnchor(id) : undefined;
     if (n.type === "academicBlock")
@@ -625,8 +618,173 @@ export function browserDefinition(
     return {
       stack: [content],
       ...(heading ? { headlineLevel: level } : {}),
-      margin: heading ? [0, s.sectionGapPt, 0, 8] : [0, 0, 0, s.paragraphGapPt],
+      margin: heading
+        ? [0, s.sectionGapPt, 0, 8]
+        : [0, 0, 0, gapAfter ? s.paragraphGapPt : 0],
     } as Content;
+  }
+  /** Texto plano de un contenido en línea; cada átomo cuenta como un carácter. */
+  const flatText = (nodes: RichNode[]) =>
+    nodes
+      .map((n) =>
+        n.type === "text" ? (n.text ?? "") : n.type === "hardBreak" ? "\n" : "M",
+      )
+      .join("");
+  /** Parte un contenido en línea en el carácter `at`. */
+  function splitInline(nodes: RichNode[], at: number): [RichNode[], RichNode[]] {
+    const head: RichNode[] = [],
+      tail: RichNode[] = [];
+    let pos = 0;
+    for (const n of nodes) {
+      const len = n.type === "text" ? (n.text ?? "").length : 1;
+      if (pos + len <= at) head.push(n);
+      else if (pos >= at) tail.push(n);
+      else {
+        head.push({ ...n, text: n.text!.slice(0, at - pos) });
+        tail.push({ ...n, text: n.text!.slice(at - pos) });
+      }
+      pos += len;
+    }
+    // La parte que sigue debajo no empieza por espacios.
+    while (tail[0]?.type === "text" && !tail[0].text!.trimStart()) tail.shift();
+    if (tail[0]?.type === "text")
+      tail[0] = { ...tail[0], text: tail[0].text!.trimStart() };
+    return [head, tail];
+  }
+  /** Carácter donde termina la línea `lines` al escribir `text` en `available`. */
+  function cutAfterLines(
+    text: string,
+    style: Style,
+    available: number,
+    lines: number,
+  ): number {
+    let line = 1,
+      used = 0,
+      index = 0;
+    for (const word of text.split(/(\s+)/)) {
+      if (!word) continue;
+      if (word.includes("\n")) {
+        line += word.split("\n").length - 1;
+        used = 0;
+      } else {
+        const w = measure(word, style);
+        if (used + w > available && used && !/^\s+$/.test(word)) {
+          line++;
+          used = 0;
+        }
+        if (line > lines) return index;
+        used += w;
+      }
+      index += word.length;
+    }
+    return text.length;
+  }
+  /** Alto que ocupa una figura con texto al lado, dibujada a `figureWidth`. */
+  function figureHeight(data: FigureData, id: string, figureWidth: number) {
+    const prefix = refs.byId.get(id)?.prefix ?? "";
+    const label = [prefix, data.caption].filter(Boolean).join(" ");
+    const cap = label
+      ? textHeight(label, { font: captionFont, fontSize: 10, italics: true }, figureWidth) + 16
+      : 0;
+    let body: number;
+    if (data.kind === "image") {
+      const px = pngSize(data.image.dataUrl);
+      body = Math.min((figureWidth * px.height) / px.width, height - cap - 24);
+    } else {
+      const canvas = chartCanvas(data);
+      body = (figureWidth * canvas.height) / canvas.width;
+    }
+    return body + cap + 10;
+  }
+  /**
+   * Bloques del documento. Las figuras con texto al lado van en columnas: la
+   * figura a un lado y, al otro, los párrafos que caben a su altura; el último
+   * se parte y sigue a todo el ancho por debajo, como al rodear el texto.
+   */
+  function flow(nodes: RichNode[], available: number): Content[] {
+    const out: Content[] = [];
+    const clear = clearBefore(nodes);
+    const floatOf = (n: RichNode | undefined) => {
+      const data = n?.type === "academicBlock" ? n.attrs?.data : undefined;
+      return data && (data.kind === "image" || data.kind === "chart")
+        ? { data, layout: figureLayout(data) }
+        : null;
+    };
+    const GAP = 14;
+    let i = 0;
+    while (i < nodes.length) {
+      if (!floatOf(nodes[i])?.layout.float) {
+        out.push(block(nodes[i]!, available));
+        i++;
+        continue;
+      }
+      const run: { node: RichNode; data: FigureData; side: "left" | "right"; width: number }[] = [];
+      while (i < nodes.length && floatOf(nodes[i])?.layout.float) {
+        const f = floatOf(nodes[i])!;
+        run.push({
+          node: nodes[i]!,
+          data: f.data,
+          side: f.layout.float!,
+          width: (available * f.layout.width) / 100,
+        });
+        i++;
+      }
+      const column = (f: (typeof run)[number]) =>
+        ({
+          width: f.width,
+          stack: [
+            {
+              ...(block(f.node, f.width - GAP) as object),
+              margin: f.side === "left" ? [0, 0, GAP, 0] : [GAP, 0, 0, 0],
+            },
+          ],
+        }) as Column;
+      const used = run.reduce((sum, f) => sum + f.width, 0);
+      const tall = Math.max(
+        ...run.map((f) => figureHeight(f.data, String(f.node.attrs!.id), f.width - GAP)),
+      );
+      const beside: Content[] = [];
+      let rest: RichNode | null = null;
+      if (!clear.has(i)) {
+        const textWidth = available - used;
+        let remaining = tall;
+        while (i < nodes.length && nodes[i]!.type === "paragraph") {
+          const n = nodes[i]!;
+          const style: Style = { font: bodyFont, fontSize: size(n) };
+          const text = flatText(n.content ?? []);
+          const lineHeight = textHeight("M", style, textWidth) * s.lineHeight;
+          if (remaining < lineHeight) break;
+          const h = textHeight(text, style, textWidth) * s.lineHeight;
+          if (h <= remaining) {
+            beside.push(block(n, textWidth));
+            remaining -= h + s.paragraphGapPt;
+            i++;
+            continue;
+          }
+          const cut = cutAfterLines(text, style, textWidth, Math.floor(remaining / lineHeight));
+          if (cut > 0 && cut < text.length) {
+            const [head, tail] = splitInline(n.content ?? [], cut);
+            beside.push(block({ ...n, content: head }, textWidth, false));
+            const { id: _drop, ...attrs } = n.attrs ?? {};
+            rest = tail.length ? { ...n, attrs, content: tail } : null;
+            i++;
+          }
+          break;
+        }
+      }
+      out.push({
+        columns: [
+          ...run.filter((f) => f.side === "left").map(column),
+          { width: "*", stack: beside.length ? beside : [{ text: "" }] },
+          ...run.filter((f) => f.side === "right").map(column),
+        ],
+        columnGap: 0,
+        unbreakable: true,
+        margin: [0, 4, 0, beside.length ? 0 : 6],
+      } as Content);
+      if (rest) out.push(block(rest, available));
+    }
+    return out;
   }
   const cover = project.cover,
     center = project.presentation.coverId === "clasica",
@@ -769,7 +927,7 @@ export function browserDefinition(
       pageBreak: "after",
     } as Content);
   }
-  contents.push(...(project.content.content ?? []).map((n) => block(n, width)));
+  contents.push(...flow(project.content.content ?? [], width));
   if (project.scholarly.bibliography && project.scholarly.references.length) {
     contents.push({
       text: "Bibliografía",

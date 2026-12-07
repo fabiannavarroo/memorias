@@ -38,3 +38,14 @@ export function isLocalLogo(value: unknown): value is LocalLogo {
     return false;
   }
 }
+/** Ancho y alto en píxeles de un PNG incrustado (leídos de su cabecera). */
+export function pngSize(dataUrl: string): { width: number; height: number } {
+  const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1, dataUrl.indexOf(",") + 45);
+  const bytes = atob(base64.slice(0, base64.length - (base64.length % 4)));
+  const uint = (o: number) =>
+    bytes.charCodeAt(o) * 16777216 +
+    bytes.charCodeAt(o + 1) * 65536 +
+    bytes.charCodeAt(o + 2) * 256 +
+    bytes.charCodeAt(o + 3);
+  return { width: uint(16) || 1, height: uint(20) || 1 };
+}
