@@ -1,10 +1,12 @@
 :root {
   font-family:
-    Inter,
+    "Source Sans 3",
     -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
+  /* Títulos de la interfaz con una serif de carácter; el texto corrido queda en la sans neutra. */
+  --font-display: "Libertinus Serif", Georgia, serif;
   color: #1e293b;
   background: #f7f8fa;
   font-synthesis: none;
@@ -88,6 +90,14 @@ h2,
 h3,
 p {
   margin: 0;
+}
+.library-title h1,
+.empty-state h2,
+.modal h2,
+.recovery-screen h1,
+.panel-heading h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
 }
 button {
   border: 0;
@@ -348,9 +358,8 @@ summary {
   margin-bottom: 36px;
 }
 .library-title h1 {
-  font-size: 32px;
-  letter-spacing: -1.1px;
-  font-weight: 600;
+  font-size: 36px;
+  letter-spacing: -0.4px;
   margin: 10px 0;
 }
 .library-title p {
@@ -643,9 +652,8 @@ summary::-webkit-details-marker {
   margin-left: 11px;
 }
 .empty-state h2 {
-  font-size: 20px;
-  font-weight: 550;
-  letter-spacing: -0.4px;
+  font-size: 22px;
+  letter-spacing: -0.2px;
 }
 .empty-state p {
   max-width: 370px;
@@ -697,9 +705,8 @@ summary::-webkit-details-marker {
   margin-bottom: 16px;
 }
 .modal h2 {
-  font-size: 21px;
-  font-weight: 600;
-  letter-spacing: -0.5px;
+  font-size: 23px;
+  letter-spacing: -0.2px;
 }
 .modal-description {
   font-size: 13px;
@@ -1210,8 +1217,7 @@ summary::-webkit-details-marker {
   overflow-y: auto;
 }
 .panel-heading h2 {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 18px;
   margin: 10px 0;
 }
 .panel-heading p {
@@ -1354,7 +1360,7 @@ summary::-webkit-details-marker {
     padding: 28px 24px;
   }
   .library-title h1 {
-    font-size: 29px;
+    font-size: 31px;
   }
   .library-title {
     margin-bottom: 28px;

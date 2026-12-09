@@ -5,6 +5,8 @@ import "@fontsource/libertinus-serif/latin-400-italic.css";
 import "@fontsource/libertinus-serif/latin-700.css";
 import "@fontsource/source-sans-3/latin-400.css";
 import "@fontsource/source-sans-3/latin-400-italic.css";
+import "@fontsource/source-sans-3/latin-500.css";
+import "@fontsource/source-sans-3/latin-600.css";
 import "@fontsource/source-sans-3/latin-700.css";
 import "katex/dist/katex.min.css";
 import "./templates/document.css";
